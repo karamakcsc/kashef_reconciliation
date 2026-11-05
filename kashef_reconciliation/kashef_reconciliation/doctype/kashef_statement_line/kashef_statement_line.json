@@ -1,0 +1,227 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 16:40:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "line_no",
+  "page",
+  "unit_label",
+  "row_type",
+  "column_break_a",
+  "invoice_no",
+  "doc_date",
+  "amount",
+  "raw_section",
+  "invoice_no_raw",
+  "doc_date_raw",
+  "amount_raw",
+  "column_break_b",
+  "posting_date",
+  "external_doc_no",
+  "clearing_ref",
+  "cleared",
+  "struck",
+  "description",
+  "remarks",
+  "checks_section",
+  "uncertain_fields",
+  "second_read_mismatch_fields",
+  "check_flags",
+  "column_break_c",
+  "original_values",
+  "corrected_by",
+  "corrected_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "line_no",
+   "fieldtype": "Int",
+   "label": "Line",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "page",
+   "fieldtype": "Int",
+   "label": "Page",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unit_label",
+   "fieldtype": "Data",
+   "label": "Unit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "row_type",
+   "fieldtype": "Select",
+   "label": "Row Type",
+   "options": "Invoice\nPayment\nCredit Note\nOpening\nOther",
+   "default": "Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "invoice_no",
+   "fieldtype": "Data",
+   "label": "Invoice No",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "doc_date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "in_list_view": 1,
+   "columns": 3,
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "raw_section",
+   "fieldtype": "Section Break",
+   "label": "Raw"
+  },
+  {
+   "fieldname": "invoice_no_raw",
+   "fieldtype": "Data",
+   "label": "Invoice No (raw)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "doc_date_raw",
+   "fieldtype": "Data",
+   "label": "Date (raw)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount_raw",
+   "fieldtype": "Data",
+   "label": "Amount (raw)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_doc_no",
+   "fieldtype": "Data",
+   "label": "External Doc No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "clearing_ref",
+   "fieldtype": "Data",
+   "label": "Clearing Ref",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cleared",
+   "fieldtype": "Check",
+   "label": "Cleared",
+   "read_only": 1
+  },
+  {
+   "fieldname": "struck",
+   "fieldtype": "Check",
+   "label": "Struck Through",
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "checks_section",
+   "fieldtype": "Section Break",
+   "label": "Checks"
+  },
+  {
+   "fieldname": "uncertain_fields",
+   "fieldtype": "Data",
+   "label": "Uncertain Fields (model, not used for decisions)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "second_read_mismatch_fields",
+   "fieldtype": "Data",
+   "label": "Second Read Mismatch",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_flags",
+   "fieldtype": "Data",
+   "label": "Check Flags",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_c",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "original_values",
+   "fieldtype": "Code",
+   "label": "Original Values",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "corrected_by",
+   "fieldtype": "Link",
+   "label": "Corrected By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "corrected_on",
+   "fieldtype": "Datetime",
+   "label": "Corrected On",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Kashef Statement Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1,
+ "editable_grid": 0
+}

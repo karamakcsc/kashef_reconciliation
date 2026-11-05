@@ -1,0 +1,167 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 16:40:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "format_name",
+  "source_system",
+  "default_side",
+  "status",
+  "column_break_1",
+  "header_signature",
+  "invoice_no_regex",
+  "sign_convention",
+  "date_format",
+  "total_row_rule",
+  "mapping_section",
+  "headers_raw",
+  "column_map",
+  "approved_by",
+  "approved_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "format_name",
+   "fieldtype": "Data",
+   "label": "Format Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "source_system",
+   "fieldtype": "Data",
+   "label": "Source System"
+  },
+  {
+   "fieldname": "default_side",
+   "fieldtype": "Select",
+   "label": "Default Side",
+   "options": "\nSupplier Statement\nOur Books",
+   "description": "Chosen by the approver. Files with this layout are read as this side."
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Proposed\nApproved",
+   "default": "Proposed",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "header_signature",
+   "fieldtype": "Data",
+   "label": "Header Signature",
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "invoice_no_regex",
+   "fieldtype": "Data",
+   "label": "Invoice No Regex",
+   "description": "Group 1 = the invoice number, e.g. ^EIN0*(\\d+)$"
+  },
+  {
+   "fieldname": "sign_convention",
+   "fieldtype": "Select",
+   "label": "Sign Convention",
+   "options": "As Is\nNegate",
+   "default": "As Is",
+   "description": "Negate when invoices are stored as negative amounts (SAP vendor lines)."
+  },
+  {
+   "fieldname": "date_format",
+   "fieldtype": "Select",
+   "label": "Date Format",
+   "options": "auto\nDMY\nMDY\nYMD",
+   "default": "auto"
+  },
+  {
+   "fieldname": "total_row_rule",
+   "fieldtype": "Select",
+   "label": "Total Row Rule",
+   "options": "No key columns\nNone",
+   "default": "No key columns"
+  },
+  {
+   "fieldname": "mapping_section",
+   "fieldtype": "Section Break",
+   "label": "Mapping"
+  },
+  {
+   "fieldname": "headers_raw",
+   "fieldtype": "Code",
+   "label": "Headers",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_map",
+   "fieldtype": "Code",
+   "label": "Column Map",
+   "options": "JSON",
+   "reqd": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Kashef Statement Format",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:format_name",
+ "naming_rule": "By fieldname",
+ "title_field": "format_name"
+}

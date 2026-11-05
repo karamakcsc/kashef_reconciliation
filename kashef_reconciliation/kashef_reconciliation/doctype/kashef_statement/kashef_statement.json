@@ -1,0 +1,368 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 16:40:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "side",
+  "source_type",
+  "extraction_status",
+  "column_break_1",
+  "supplier",
+  "party_label",
+  "title",
+  "external_party_code",
+  "column_break_2",
+  "company",
+  "currency",
+  "source_section",
+  "source_file",
+  "original_file_url",
+  "file_hash",
+  "column_break_3",
+  "format_profile",
+  "reader_model",
+  "second_reader_model",
+  "chat_session",
+  "chat_turn_id",
+  "checks_section",
+  "period_from",
+  "period_to",
+  "line_count",
+  "column_break_4",
+  "total_extracted",
+  "has_written_total",
+  "total_written",
+  "check_status",
+  "check_detail",
+  "error_message",
+  "lines_section",
+  "lines",
+  "units_section",
+  "units",
+  "raw_section",
+  "header_raw",
+  "letterhead_raw",
+  "second_read_json",
+  "reading_raw"
+ ],
+ "fields": [
+  {
+   "fieldname": "side",
+   "fieldtype": "Select",
+   "label": "Side",
+   "options": "\nSupplier Statement\nOur Books",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Required before Read File. Locked once the file is read; use Change Side."
+  },
+  {
+   "fieldname": "source_type",
+   "fieldtype": "Select",
+   "label": "Source Type",
+   "options": "\nImage/PDF\nSpreadsheet\nERPNext",
+   "read_only": 1
+  },
+  {
+   "fieldname": "extraction_status",
+   "fieldtype": "Select",
+   "label": "Extraction Status",
+   "options": "Draft\nNeeds Side\nQueued\nReading\nReady\nNeeds Format\nNeeds Review\nFailed",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "options": "Supplier",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "party_label",
+   "fieldtype": "Data",
+   "label": "Party Label",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "external_party_code",
+   "fieldtype": "Data",
+   "label": "External Party Code"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "source_section",
+   "fieldtype": "Section Break",
+   "label": "Source"
+  },
+  {
+   "fieldname": "source_file",
+   "fieldtype": "Attach",
+   "label": "Source File"
+  },
+  {
+   "fieldname": "original_file_url",
+   "fieldtype": "Data",
+   "label": "Original File URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "file_hash",
+   "fieldtype": "Data",
+   "label": "File Hash",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "format_profile",
+   "fieldtype": "Link",
+   "label": "Format",
+   "options": "Kashef Statement Format"
+  },
+  {
+   "fieldname": "reader_model",
+   "fieldtype": "Data",
+   "label": "Reader Model",
+   "read_only": 1
+  },
+  {
+   "fieldname": "second_reader_model",
+   "fieldtype": "Data",
+   "label": "Second Reader Model",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chat_session",
+   "fieldtype": "Link",
+   "label": "Chat Session",
+   "options": "Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chat_turn_id",
+   "fieldtype": "Data",
+   "label": "Chat Turn",
+   "read_only": 1,
+   "hidden": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "checks_section",
+   "fieldtype": "Section Break",
+   "label": "Period and Checks"
+  },
+  {
+   "fieldname": "period_from",
+   "fieldtype": "Date",
+   "label": "Period From",
+   "read_only": 1
+  },
+  {
+   "fieldname": "period_to",
+   "fieldtype": "Date",
+   "label": "Period To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "line_count",
+   "fieldtype": "Int",
+   "label": "Lines",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_extracted",
+   "fieldtype": "Currency",
+   "label": "Total of Lines",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "has_written_total",
+   "fieldtype": "Check",
+   "label": "Has Written Total",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "total_written",
+   "fieldtype": "Currency",
+   "label": "Written Total",
+   "read_only": 1,
+   "options": "currency",
+   "depends_on": "eval:doc.has_written_total"
+  },
+  {
+   "fieldname": "check_status",
+   "fieldtype": "Select",
+   "label": "Check",
+   "options": "None\nOK\nMismatch",
+   "default": "None",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_detail",
+   "fieldtype": "Small Text",
+   "label": "Check Detail",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lines_section",
+   "fieldtype": "Section Break",
+   "label": "Lines"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Lines",
+   "options": "Kashef Statement Line",
+   "cannot_add_rows": 1,
+   "cannot_delete_rows": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "units_section",
+   "fieldtype": "Section Break",
+   "label": "Source Images",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "units",
+   "fieldtype": "Table",
+   "label": "Units",
+   "options": "Kashef Statement Unit",
+   "cannot_add_rows": 1,
+   "cannot_delete_rows": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "raw_section",
+   "fieldtype": "Section Break",
+   "label": "Raw Reading",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "header_raw",
+   "fieldtype": "Code",
+   "label": "Header",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "letterhead_raw",
+   "fieldtype": "Small Text",
+   "label": "Letterhead (as read)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "second_read_json",
+   "fieldtype": "Code",
+   "label": "Second Reading",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reading_raw",
+   "fieldtype": "Code",
+   "label": "Model Reading (raw)",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-05 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Kashef Statement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "if_owner": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "KST-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "title_field": "title",
+ "show_title_field_in_link": 0,
+ "allow_copy": 1
+}

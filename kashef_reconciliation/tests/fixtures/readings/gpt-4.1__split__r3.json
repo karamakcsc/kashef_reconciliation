@@ -1,0 +1,578 @@
+{
+ "model": "gpt-4.1",
+ "mode": "split",
+ "run": 3,
+ "output": {
+  "header": {
+   "party_name_raw": "سامر محمد الخطيب",
+   "doc_title": "كشف حساب",
+   "date_raw": "",
+   "addressee_raw": ""
+  },
+  "columns_raw": [
+   "ت",
+   "رقم الفاتورة",
+   "تاريخها",
+   "قيمتها",
+   "ملاحظات"
+  ],
+  "rows": [
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "1",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "91",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/3",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "125",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "2",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "108",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/4/7",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "20",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "3",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "109",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/4/17",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "140",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "4",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "110",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/6/7",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "176",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "5",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "104",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/13",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "275",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "6",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "103",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/21",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "200",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "7",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "105",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/21",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "50",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "8",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "106",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/21",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "175",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "9",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "112",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/4/15",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "410",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "10",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "110",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/4/15",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "0",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "11",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "114",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/4/15",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "0",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "12",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "113",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/4/18",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "394",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "13",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "95",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/4/4",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "0",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "14",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "98",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/9",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "295",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "15",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "99",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/9",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "247",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "16",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "100",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/3/11",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "79",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "17",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "57",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2022/12/21",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "297,0",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "18",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "9",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2022/9/16",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "141,1",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "19",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "4",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2022/10/15",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "111",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "20",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "79",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/1/18",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "210,",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "21",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "79",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/1/19",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "146,7",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "22",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "68",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "2023/1/19",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "241",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   }
+  ],
+  "written_totals": [
+   {
+    "label": "المجموع",
+    "value_raw": ""
+   }
+  ]
+ }
+}

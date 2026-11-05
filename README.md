@@ -1,0 +1,164 @@
+# Kashef Reconciliation
+
+Supplier statement reconciliation for Frappe/ERPNext, inside Kashef. You
+upload the supplier's statement of account (كشف حساب), often a handwritten
+photo or a scanned PDF, and your own books for the same supplier (an SAP
+FBL1N vendor line-item export in this version). Kashef reads both, stores
+every line, matches them deterministically, and stores the result line by
+line with a summary.
+
+It builds on [kashef_chat](https://github.com/karamakcsc/kashef_chat) (file
+reader, LLM providers, chat), Frappe Assistant Core (chat tools), and
+ERPNext (Supplier, Company). The decisions behind the design, with their
+evidence, are in [DESIGN_NOTES.md](DESIGN_NOTES.md).
+
+## Two ways in, one set of documents
+
+- **Desk:** `/app/kashef-reconciliation`
+  1. Create a reconciliation, choose the company, attach both files, and click
+     **Read Files**.
+  2. Photos and PDFs are read in the background, with progress shown on the
+     form. Matching runs when both sides are ready.
+  3. Review the rows, then Submit.
+
+  A **Kashef Statement** can also be created and read on its own.
+- **Kashef chat (and the mobile app over MCP):** four tools.
+  - `kashef_recon_ingest_file`
+  - `kashef_recon_find_open`
+  - `kashef_recon_start`
+  - `kashef_recon_get_summary`
+
+  The agent never sees statement lines or file text, and it can't correct,
+  confirm or complete anything. In the Desk chat, the summary tables and the
+  document card are inserted verbatim (kashef_chat display blocks), and the
+  card opens the Desk form.
+
+Both entry points call the same services, so either can continue what the
+other started:
+- the same file on the same side and company reuses its statement;
+- `find_open` finds reconciliations started in Desk;
+- the summary reflects review done in Desk.
+
+## Install (per site)
+
+```bash
+bench get-app <repo-url-or-path>                  # frappe_assistant_core and kashef_chat first
+bench --site <site> install-app kashef_reconciliation
+bench --site <site> migrate                       # loads the SAP FBL1N format fixture
+# restart web and workers (no JS bundle to build: form scripts are served as they are)
+```
+
+Required apps: `frappe_assistant_core`, `kashef_chat`, `erpnext`.
+
+### Chat tools
+
+1. **Enable the plugin:** in **FAC Plugin Configuration**, enable `custom_tools`.
+   Frappe Assistant Core loads hook-registered tools only while that plugin is on.
+2. **Restrict the tools:** in **FAC Tool Configuration**, for each of the four
+   `kashef_recon_*` tools, set **Role Access Mode = Restrict to Listed Roles**
+   and add *Accounts User* and *Accounts Manager* under **Role Access**. The
+   tools check document permissions themselves too, but there's no reason to
+   offer them to anyone else.
+
+### Settings: Kashef Reconciliation Settings
+
+- **Readers.** Each reader is a Providers row in Kashef Chat Settings, plus an
+  optional model override (same credentials), plus an image mode.
+  - **Primary:** empty = Kashef Chat's File Reading Provider; mode `split`
+    (top/bottom halves with overlap).
+  - **Second:** the same row with model override `gpt-4.1`, mode `whole`. It
+    only highlights cells in rows that need review.
+  - **Image modes:** `whole`, `split`, `strips` (N horizontal strips).
+  - Switching to another model (e.g. a Claude reader) is a settings change
+    only.
+- **Matching:** amount tolerance (default 0.005), date tolerance (0 days),
+  suggestion window (45 days), plausible age of a date (730 days), limit to our
+  books' period, confusable digit pairs, find-open window (30 days).
+
+### Statement formats
+
+Spreadsheets are read deterministically through a **Kashef Statement Format**
+matched by header signature. The app ships **SAP FBL1N** (vendor line items):
+- `Reference EIN0*(\d+)` is the invoice number;
+- `Document Date` is the date;
+- `Amount in local currency` is the amount, negated, because SAP stores vendor
+  invoices as negative;
+- a row without Reference and Document Number is the total row, used as a
+  check.
+
+For an unknown layout, the model proposes a column map from the headers and 5
+sample rows. An Accounts Manager approves it and chooses which side files with
+that layout are on. A spreadsheet with an unknown layout and no supplier signal
+gets **no side**, and nothing is read until a person chooses one.
+
+## Review policy
+
+- **Automatic acceptance.** Only a supplier row that matches our books on
+  invoice no + date + amount, and fails no check, is accepted automatically.
+  Every other row is **Pending**.
+- **Grid.** Read-only. Click a row to act on it:
+  - **Correct:** the normalized value changes; the value read from the file is
+    kept.
+  - **Confirm** a real difference.
+  - **Reject Pair:** a wrong pairing.
+  - **View Source Page.**
+- **Fix Year** corrects, as recorded corrections, rows where a year like ٢٠٢٦
+  was read as 2023.
+- **Gap and Submit.** While any row is pending, the gap is shown as **before
+  review**, and Submit is hidden and refused by the server, in the form and in
+  kashef_chat's Document Viewer alike.
+- **Independent check.** Only a written total or a running balance on the
+  document counts. "Unexplained = 0" is an identity, not a check.
+- **One company.** A statement and its reconciliation must belong to the same
+  company. The company is never filled in silently.
+
+## Accuracy so far (Phase 0, one handwritten Arabic page, 22 rows)
+
+| Reader | Image | Invoice no. | Date | Amount | Rows fully right |
+|---|---|---|---|---|---|
+| gpt-4.1-mini | split | 100% | 86% | 86% | 18 / 22 |
+| gpt-4.1-mini | whole | 95% | 5% | 91% | 1 / 22 |
+| gpt-4.1 | split | 82% | 0% | 61% | 0 / 22 |
+| gpt-4.1 | whole | 59% | 5% | 45% | 0 / 22 |
+
+- **No silent errors.** Across the 12 readings, no misread row was ever
+  accepted automatically. That's a unit test.
+- **No model flagged its own errors:** 0 `uncertain` flags. The flag is stored,
+  never used.
+- **Year misreads** are the main failure (٢٠٢٦ read as 2023), and they vary
+  between two readings of the same photo.
+- **Recommendation:** evaluate a Claude reader (a settings change) on several
+  more real statements before relying on handwritten amounts. Printed and
+  digital documents aren't affected.
+
+## Known limits
+
+- No debit/credit/balance ledgers (مدين / دائن / رصيد), whether as images or as
+  spreadsheets. Don't approve a proposed format for one.
+- No one-to-many matching (one payment against a clearing group of invoices).
+- "Our books from ERPNext" is modelled (`our_source = ERPNext`) but not built.
+- PDFs are read as images (up to 15 pages), even with a text layer. CSV and DOCX
+  statements aren't read.
+
+## Tests
+
+```bash
+cd apps/kashef_reconciliation
+../../env/bin/python -m unittest kashef_reconciliation.tests.test_normalize_match -v   # no site needed
+bench --site <site> execute kashef_reconciliation.tests.integration_checks.run       # rolled back
+```
+
+The fixtures are **anonymized**. Only invoice numbers, dates and amounts of a
+real handwritten statement are kept; the SAP sample's identifiers and the
+letterhead are made up. To run the pure tests against real samples, keep them
+**outside the repo** (e.g. `~/kashef_samples/`, git-ignored as
+`local_samples/` if placed inside) with the same file names as
+`tests/fixtures/`, and point the tests at that folder:
+
+```bash
+KASHEF_RECON_FIXTURES=~/kashef_samples ../../env/bin/python -m unittest kashef_reconciliation.tests.test_normalize_match
+```
+
+## License
+
+MIT

@@ -1,0 +1,215 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 16:40:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "result",
+  "invoice_no",
+  "s_amount",
+  "o_amount",
+  "diff_flags",
+  "reason_code",
+  "review_decision",
+  "column_break_1",
+  "s_invoice_no",
+  "s_date",
+  "o_invoice_no",
+  "o_date",
+  "amount_diff",
+  "date_diff_days",
+  "section_2",
+  "needs_review",
+  "match_pass",
+  "second_read_mismatch",
+  "unit_label",
+  "column_break_2",
+  "reviewed_by",
+  "reviewed_on",
+  "supplier_line_ref",
+  "our_line_ref",
+  "input_fingerprint"
+ ],
+ "fields": [
+  {
+   "fieldname": "result",
+   "fieldtype": "Select",
+   "label": "Result",
+   "options": "Matched\nMatched with Differences\nSuggested Match\nOnly on Supplier Statement\nOnly in Our Books",
+   "in_list_view": 1,
+   "columns": 3,
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice_no",
+   "fieldtype": "Data",
+   "label": "Invoice",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "s_amount",
+   "fieldtype": "Currency",
+   "label": "Supplier Amount",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "o_amount",
+   "fieldtype": "Currency",
+   "label": "Our Amount",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "diff_flags",
+   "fieldtype": "Data",
+   "label": "Differences",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason_code",
+   "fieldtype": "Data",
+   "label": "Reason",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "review_decision",
+   "fieldtype": "Select",
+   "label": "Review",
+   "options": "Not Required\nPending\nConfirmed\nRejected",
+   "default": "Pending",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "s_invoice_no",
+   "fieldtype": "Data",
+   "label": "Supplier Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s_date",
+   "fieldtype": "Date",
+   "label": "Supplier Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "o_invoice_no",
+   "fieldtype": "Data",
+   "label": "Our Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "o_date",
+   "fieldtype": "Date",
+   "label": "Our Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount_diff",
+   "fieldtype": "Currency",
+   "label": "Amount Difference",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "date_diff_days",
+   "fieldtype": "Int",
+   "label": "Date Difference (days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_2",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "needs_review",
+   "fieldtype": "Check",
+   "label": "Needs Review",
+   "read_only": 1
+  },
+  {
+   "fieldname": "match_pass",
+   "fieldtype": "Int",
+   "label": "Pass",
+   "read_only": 1
+  },
+  {
+   "fieldname": "second_read_mismatch",
+   "fieldtype": "Data",
+   "label": "Second Read Mismatch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unit_label",
+   "fieldtype": "Data",
+   "label": "Source Unit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_on",
+   "fieldtype": "Datetime",
+   "label": "Reviewed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_line_ref",
+   "fieldtype": "Data",
+   "label": "Supplier Line",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "our_line_ref",
+   "fieldtype": "Data",
+   "label": "Our Line",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "input_fingerprint",
+   "fieldtype": "Data",
+   "label": "Fingerprint",
+   "hidden": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-05 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Kashef Reconciliation Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1,
+ "editable_grid": 0
+}

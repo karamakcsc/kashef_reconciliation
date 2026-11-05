@@ -1,0 +1,461 @@
+"""Running the match on a reconciliation, and the reviewer's actions.
+
+- run_matching is synchronous, deterministic and idempotent: same lines + same
+  settings + same rejected pairs -> same items. A reviewer's decision survives
+  a re-run while the item's inputs (fingerprint) are unchanged.
+- Corrections change a statement line's normalized value. The raw value stays,
+  and the first normalized value is kept in original_values. Nothing is ever
+  corrected automatically.
+- The second reading is compared only for rows that end up in review. Rows
+  matched on all three fields are already confirmed by our books.
+- The gap is final only when no row is pending review.
+"""
+
+import json
+from decimal import Decimal
+
+import frappe
+from frappe import _
+from frappe.utils import getdate, now_datetime
+
+from kashef_reconciliation.services import ingest, match, normalize, permissions, rowsync, settings
+from kashef_reconciliation.services.permissions import RECON, STATEMENT
+
+DECIDED = ("Confirmed", "Rejected")
+FIELD_LABELS = {"invoice_no": "invoice_no", "doc_date": "doc_date", "amount": "amount"}
+
+
+def _statement(name, user):
+	return permissions.get_doc(STATEMENT, name, "read", user) if name else None
+
+
+def _line_dict(line):
+	flags = [f for f in (line.check_flags or "").split(",") if f]
+	return {
+		"ref": line.name,
+		"line_no": line.line_no,
+		"invoice_no": line.invoice_no or None,
+		"doc_date": getdate(line.doc_date) if line.doc_date else None,
+		"amount": None if "amount_missing" in flags else Decimal(str(line.amount)).quantize(normalize.Q3),
+		"struck": bool(line.struck),
+		"check_flags": [f for f in flags if f in ("year_implausible", "balance_break", "amount_missing")],
+		"unit_label": line.unit_label,
+	}
+
+
+def run_matching(user, name, rec=None):
+	"""`rec` lets a reviewer action pass its in-memory document, so the decision
+	and the re-run are saved together (one version in the activity log)."""
+	pending_edit = rec is not None
+	rec = rec or permissions.get_doc(RECON, name, "write", user)
+	if rec.docstatus != 0:
+		frappe.throw(_("This reconciliation is already completed"))
+	s_st, o_st = _statement(rec.supplier_statement, user), _statement(rec.our_statement, user)
+	if not (s_st and o_st and s_st.extraction_status == "Ready" and o_st.extraction_status == "Ready"):
+		status = "Processing" if (s_st or o_st) else "Awaiting Files"
+		if rec.status != status:
+			rec.status = status
+			_save(rec)
+		return rec
+
+	cfg = settings.match_cfg()
+	period = (getdate(rec.period_from), getdate(rec.period_to)) if rec.period_from and rec.period_to else None
+	rejected = json.loads(rec.rejected_pairs or "[]")
+	res = match.reconcile(
+		[_line_dict(l) for l in s_st.lines], [_line_dict(l) for l in o_st.lines], cfg, rejected, period
+	)
+
+	second = json.loads(s_st.second_read_json or "{}").get("lines", {})
+	corrected = {l.name: set(json.loads(l.original_values or "{}")) for l in s_st.lines}
+	mismatch_by_line = {}
+	new_rows = []
+	for it in res["items"]:
+		s, o = it["s"] or {}, it["o"] or {}
+		mismatch = []
+		if it["needs_review"] and s:
+			values = second.get(str(s["line_no"]))
+			if values:
+				mismatch = [
+					f
+					for f in normalize.FIELDS
+					if f not in corrected.get(s["ref"], set()) and str(s.get(f)) != str(values.get(f))
+				]
+			mismatch_by_line[s["ref"]] = mismatch
+		new_rows.append({"key": (s.get("ref") or "", o.get("ref") or ""), "it": it, "mismatch": mismatch})
+
+	# Rows whose (supplier line, our line) pair is unchanged are updated in place;
+	# only new pairs are added and vanished ones removed (see rowsync.plan_items).
+	existing = {r.name: r for r in rec.items}
+	plan, removed = rowsync.plan_items(
+		[{"name": r.name, "key": (r.supplier_line_ref or "", r.our_line_ref or "")} for r in rec.items],
+		new_rows,
+	)
+	item_types = {
+		df.fieldname: df.fieldtype
+		for df in frappe.get_meta("Kashef Reconciliation Item").fields
+		if df.fieldtype not in frappe.model.no_value_fields
+	}
+	rows, changed = [], bool(removed)
+	for name, row in plan:
+		prev = existing.get(name)
+		values = _item_values(row["it"], row["mismatch"], prev)
+		if prev:
+			if rowsync.field_changes(prev.as_dict(), values, {f: item_types[f] for f in values}):
+				prev.update(values)
+				changed = True
+			rows.append(prev)
+		else:
+			rows.append(values)
+			changed = True
+	if [r.name for r in rows if not isinstance(r, dict)] != [
+		r.name for r in rec.items if r.name not in removed
+	]:
+		changed = True
+	if changed:
+		rec.set("items", rows)
+		# Reused rows keep their old idx on set(); without renumbering, the stored
+		# order never matched the new one and every re-run looked like a change.
+		for idx, row in enumerate(rec.items, 1):
+			row.idx = idx
+
+	if permissions.can(STATEMENT, "write", user, doc=s_st):
+		lines_changed = False
+		for line in s_st.lines:
+			value = ",".join(mismatch_by_line.get(line.name, []))
+			if (line.second_read_mismatch_fields or "") != value:
+				line.second_read_mismatch_fields = value
+				lines_changed = True
+		if lines_changed:
+			s_st.flags.kashef_service = True
+			s_st.save(ignore_permissions=True)
+
+	counts = res["counts"]
+	pending = sum(1 for it in rec.items if it.review_decision == "Pending")
+	header = {
+		"supplier_total": float(res["supplier_total"]),
+		"our_total": float(res["our_total"]),
+		"gap": float(res["gap"]),
+		"explained_by_pairs": float(res["paired_differences"]),
+		"only_supplier_amount": float(res["only_supplier"]),
+		"only_ours_amount": float(res["only_ours"]),
+		"matched_count": counts.get(match.MATCHED, 0),
+		"diff_count": counts.get(match.DIFF, 0),
+		"suggested_count": counts.get(match.SUGGESTED, 0),
+		"only_supplier_count": counts.get(match.ONLY_S, 0),
+		"only_ours_count": counts.get(match.ONLY_O, 0),
+		"pending_review_count": pending,
+		"gap_is_final": 1 if pending == 0 else 0,
+		"check_status": s_st.check_status or "None",
+		"check_detail": _check_detail(s_st, o_st),
+		"status": "Review" if pending else "Ready to Complete",
+		"settings_snapshot": settings.snapshot(cfg),
+		"currency": o_st.currency
+		or s_st.currency
+		or (frappe.get_cached_value("Company", rec.company, "default_currency") if rec.company else None),
+	}
+	for field in ("supplier", "company", "external_party_code"):
+		if not rec.get(field):
+			header[field] = s_st.get(field) or o_st.get(field)
+	if not rec.party_label:
+		header["party_label"] = s_st.party_label or o_st.party_label
+	header_types = {f: rec.meta.get_field(f).fieldtype for f in header}
+	if rowsync.field_changes(rec.as_dict(), header, header_types):
+		changed = True
+	if not changed and not pending_edit and rec.last_run_on:
+		# Nothing changed: no save, no new version in the activity log.
+		return rec
+	rec.update(header)
+	rec.last_run_on = now_datetime()
+	_save(rec)
+	return rec
+
+
+def _item_values(it, mismatch, prev):
+	s, o = it["s"] or {}, it["o"] or {}
+	same_inputs = bool(prev) and prev.input_fingerprint == it["fingerprint"]
+	needs_review, decision = rowsync.review_state(
+		it["needs_review"], prev.review_decision if prev else None, same_inputs
+	)
+	kept = same_inputs and decision in DECIDED
+	return {
+		"result": it["result"],
+		"invoice_no": s.get("invoice_no") or o.get("invoice_no"),
+		"s_invoice_no": s.get("invoice_no"),
+		"s_date": s.get("doc_date"),
+		"s_amount": float(s["amount"]) if s.get("amount") is not None else None,
+		"o_invoice_no": o.get("invoice_no"),
+		"o_date": o.get("doc_date"),
+		"o_amount": float(o["amount"]) if o.get("amount") is not None else None,
+		"amount_diff": float(s["amount"] - o["amount"])
+		if s.get("amount") is not None and o.get("amount") is not None
+		else None,
+		"date_diff_days": (s["doc_date"] - o["doc_date"]).days
+		if s.get("doc_date") and o.get("doc_date")
+		else None,
+		"diff_flags": ",".join(it["flags"]),
+		"reason_code": ",".join(dict.fromkeys(it["reasons"])),
+		"match_pass": it["pass"],
+		"needs_review": needs_review,
+		"review_decision": decision,
+		"reviewed_by": prev.reviewed_by if kept else None,
+		"reviewed_on": prev.reviewed_on if kept else None,
+		"second_read_mismatch": ",".join(mismatch),
+		"unit_label": s.get("unit_label"),
+		"supplier_line_ref": s.get("ref"),
+		"our_line_ref": o.get("ref"),
+		"input_fingerprint": it["fingerprint"],
+	}
+
+
+def _check_detail(s_st, o_st):
+	return "\n".join(
+		[
+			_("Supplier statement: {0} — {1}").format(s_st.check_status or "None", s_st.check_detail or ""),
+			_("Our books: {0} — {1}").format(o_st.check_status or "None", o_st.check_detail or ""),
+		]
+	)
+
+
+def _save(rec):
+	rec.flags.kashef_service = True
+	rec.save(ignore_permissions=True)
+
+
+def on_statement_ready(user, statement):
+	"""After a statement finishes reading: re-run every draft reconciliation the
+	user can write that uses it."""
+	names = frappe.get_list(
+		RECON,
+		filters={"docstatus": 0},
+		or_filters={"supplier_statement": statement, "our_statement": statement},
+		pluck="name",
+		user=user,
+	)
+	for name in names:
+		if permissions.can(RECON, "write", user, doc=name):
+			rec = run_matching(user, name)
+			_publish(user, rec)
+
+
+def _publish(user, rec):
+	frappe.publish_realtime(
+		ingest.REALTIME_EVENT,
+		{"doctype": RECON, "name": rec.name, "stage": "matched", "status": rec.status},
+		user=user,
+		after_commit=True,
+	)
+
+
+# ---------------------------------------------------------------- Desk "Read Files"
+
+
+def read_files(user, name):
+	rec = permissions.get_doc(RECON, name, "write", user)
+	if rec.docstatus != 0:
+		frappe.throw(_("This reconciliation is already completed"))
+	if not rec.company:
+		frappe.throw(_("Choose the company first"), title=_("Company required"))
+	out = {}
+	for side, attach, link in (
+		("Supplier Statement", "supplier_file", "supplier_statement"),
+		("Our Books", "our_file", "our_statement"),
+	):
+		url = rec.get(attach)
+		if not url:
+			continue
+		current = (
+			frappe.db.get_value(STATEMENT, rec.get(link), ["source_file", "original_file_url"])
+			if rec.get(link)
+			else None
+		)
+		if current and url in current:
+			continue
+		info = ingest.ingest_file(
+			user, url, side=side, supplier=rec.supplier, company=rec.company, party_label=rec.party_label
+		)
+		if not info.get("statement"):
+			frappe.throw(_("Company {0} could not be used").format(rec.company))
+		rec.set(link, info["statement"])
+		out[side] = info
+	_save(rec)
+	run_matching(user, name)
+	return out
+
+
+# ---------------------------------------------------------------- reviewer actions
+
+
+def _item(rec, item_name):
+	for it in rec.items:
+		if it.name == item_name:
+			return it
+	frappe.throw(_("Row not found"))
+
+
+def _open_rec(user, name):
+	rec = permissions.get_doc(RECON, name, "write", user)
+	if rec.docstatus != 0:
+		frappe.throw(_("This reconciliation is already completed"))
+	return rec
+
+
+def decide(user, name, item_name, decision):
+	if decision not in DECIDED:
+		frappe.throw(_("Decision must be Confirmed or Rejected"))
+	rec = _open_rec(user, name)
+	it = _item(rec, item_name)
+	if it.review_decision == "Not Required":
+		frappe.throw(_("This row was matched exactly and needs no review"))
+	if decision == "Rejected":
+		if not (it.supplier_line_ref and it.our_line_ref):
+			frappe.throw(_("Only a paired row can be rejected; confirm a one-sided row instead"))
+		pairs = json.loads(rec.rejected_pairs or "[]")
+		pairs.append([it.supplier_line_ref, it.our_line_ref])
+		rec.rejected_pairs = json.dumps(pairs)
+	else:
+		it.review_decision = "Confirmed"
+		it.needs_review = 0
+		it.reviewed_by = user
+		it.reviewed_on = now_datetime()
+	# A decided row keeps its decision on the re-run only if the stored row says
+	# so; with the in-memory rec the change is saved once, with the re-run.
+	return run_matching(user, name, rec=rec)
+
+
+def _line_of(rec, it, side, user):
+	line_ref = it.supplier_line_ref if side == "supplier" else it.our_line_ref
+	st_name = rec.supplier_statement if side == "supplier" else rec.our_statement
+	if not line_ref or not st_name:
+		frappe.throw(_("This row has no {0} line to correct").format(side))
+	st = permissions.get_doc(STATEMENT, st_name, "write", user)
+	line = next((l for l in st.lines if l.name == line_ref), None)
+	if not line:
+		frappe.throw(_("Row not found"))
+	return st, line
+
+
+def _apply_correction(st, line, new, user):
+	"""A person's correction: the raw value stays, the first normalized value is
+	kept in original_values, corrected_by/on are set, and the checks re-run."""
+	original = json.loads(line.original_values or "{}")
+	flags = [f for f in (line.check_flags or "").split(",") if f]
+	for field, value in new.items():
+		original.setdefault(
+			field, str(line.get(field)) if not (field == "amount" and "amount_missing" in flags) else None
+		)
+		if field == "amount":
+			line.amount = float(value)
+			flags = [f for f in flags if f != "amount_missing"]
+		else:
+			line.set(field, value)
+		if field == "doc_date":
+			flags = [f for f in flags if f != "year_implausible"]
+			if st.side == "Supplier Statement" and normalize.year_implausible(
+				value, getdate(st.creation), settings.get().year_window_days or 730
+			):
+				flags.append("year_implausible")
+	line.original_values = json.dumps(original)
+	line.check_flags = ",".join(flags)
+	line.corrected_by = user
+	line.corrected_on = now_datetime()
+
+
+def _save_statement(st):
+	ingest.refresh_totals(st)
+	st.flags.kashef_service = True
+	st.save(ignore_permissions=True)
+
+
+def correct(user, name, item_name, side="supplier", invoice_no=None, doc_date=None, amount=None):
+	rec = _open_rec(user, name)
+	st, line = _line_of(rec, _item(rec, item_name), side, user)
+	new = {}
+	if invoice_no not in (None, ""):
+		new["invoice_no"] = normalize.parse_invoice(invoice_no)
+	if doc_date not in (None, ""):
+		new["doc_date"] = normalize.parse_date(doc_date)
+		if not new["doc_date"]:
+			frappe.throw(_("Not a valid date: {0}").format(doc_date))
+	if amount not in (None, ""):
+		new["amount"] = normalize.parse_amount(amount)
+		if new["amount"] is None:
+			frappe.throw(_("Not a valid amount: {0}").format(amount))
+	if not new:
+		frappe.throw(_("Nothing to correct"))
+	_apply_correction(st, line, new, user)
+	_save_statement(st)
+	return run_matching(user, name)
+
+
+def fix_year(user, name, item_names, year):
+	"""Bulk correction for rows whose year failed the plausibility check: the
+	person picks the year, each date keeps its day and month, every change is a
+	recorded correction (raw kept), then one re-match."""
+	try:
+		year = int(year)
+	except (TypeError, ValueError):
+		frappe.throw(_("Pick a year"))
+	today = getdate()
+	if not (today.year - 5 <= year <= today.year):
+		frappe.throw(_("The year must be between {0} and {1}").format(today.year - 5, today.year))
+	if isinstance(item_names, str):
+		item_names = json.loads(item_names)
+	rec = _open_rec(user, name)
+	st = (
+		permissions.get_doc(STATEMENT, rec.supplier_statement, "write", user)
+		if rec.supplier_statement
+		else None
+	)
+	fixed, skipped = [], []
+	for item_name in item_names:
+		it = _item(rec, item_name)
+		line = (
+			next((l for l in st.lines if l.name == it.supplier_line_ref), None)
+			if st and it.supplier_line_ref
+			else None
+		)
+		if not line or not line.doc_date or "year_implausible" not in (line.check_flags or ""):
+			skipped.append(it.invoice_no or it.name)
+			continue
+		_apply_correction(st, line, {"doc_date": normalize.with_year(getdate(line.doc_date), year)}, user)
+		fixed.append(it.invoice_no or it.name)
+	if fixed:
+		_save_statement(st)
+		run_matching(user, name)
+	return {"fixed": fixed, "skipped": skipped}
+
+
+def source_images(user, statement, line_name=None, page=None):
+	"""Images of the page a line came from, for "View source page". The URLs go
+	through api.source_image, which checks the statement's permission: the
+	image Files are not attached to the statement (so they don't show up, and
+	can't be deleted, in its attachments sidebar)."""
+	st = permissions.get_doc(STATEMENT, statement, "read", user)
+	if line_name:
+		line = next((l for l in st.lines if l.name == line_name), None)
+		if not line:
+			frappe.throw(_("Row not found"))
+		page = line.page
+	return [
+		{
+			"label": f"{u.unit_label} · {u.part}",
+			"url": f"/api/method/kashef_reconciliation.api.source_image?statement={st.name}&unit={u.name}",
+		}
+		for u in st.units
+		if u.reader == "primary" and (page is None or u.page == int(page))
+	]
+
+
+def source_image_bytes(user, statement, unit):
+	st = permissions.get_doc(STATEMENT, statement, "read", user)
+	row = next((u for u in st.units if u.name == unit), None)
+	if not row:
+		permissions.deny()
+	name = frappe.db.get_value("File", {"file_url": row.file_url, "is_folder": 0}, "name")
+	if not name:
+		permissions.deny()
+	from kashef_chat.utils import file_reader
+
+	return f"{st.name}-p{row.page}-{row.part}.jpg".replace(" ", ""), file_reader.read_file_bytes(
+		frappe.get_doc("File", name)
+	)

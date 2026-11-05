@@ -1,0 +1,71 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 16:40:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "unit_label",
+  "page",
+  "part",
+  "reader",
+  "file_url",
+  "row_count"
+ ],
+ "fields": [
+  {
+   "fieldname": "unit_label",
+   "fieldtype": "Data",
+   "label": "Unit",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "page",
+   "fieldtype": "Int",
+   "label": "Page",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "part",
+   "fieldtype": "Data",
+   "label": "Part",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "reader",
+   "fieldtype": "Select",
+   "label": "Reader",
+   "options": "primary\nsecond",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "file_url",
+   "fieldtype": "Data",
+   "label": "Image",
+   "read_only": 1
+  },
+  {
+   "fieldname": "row_count",
+   "fieldtype": "Int",
+   "label": "Rows",
+   "in_list_view": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-04 16:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Kashef Statement Unit",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1
+}

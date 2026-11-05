@@ -1,0 +1,178 @@
+[
+ {
+  "ref": "y01",
+  "line_no": 1,
+  "invoice_no": "91",
+  "doc_date": "2023-02-03",
+  "amount": 125.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y02",
+  "line_no": 2,
+  "invoice_no": "108",
+  "doc_date": "2023-04-07",
+  "amount": 20.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y03",
+  "line_no": 3,
+  "invoice_no": "109",
+  "doc_date": "2023-04-07",
+  "amount": 140.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y04",
+  "line_no": 4,
+  "invoice_no": "110",
+  "doc_date": "2023-04-07",
+  "amount": 176.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y05",
+  "line_no": 5,
+  "invoice_no": "104",
+  "doc_date": "2023-03-13",
+  "amount": 275.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y06",
+  "line_no": 6,
+  "invoice_no": "103",
+  "doc_date": "2023-03-31",
+  "amount": 200.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y07",
+  "line_no": 7,
+  "invoice_no": "105",
+  "doc_date": "2023-03-31",
+  "amount": 50.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y08",
+  "line_no": 8,
+  "invoice_no": "106",
+  "doc_date": "2023-03-31",
+  "amount": 175.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y09",
+  "line_no": 9,
+  "invoice_no": "112",
+  "doc_date": "2023-04-15",
+  "amount": 415.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y10",
+  "line_no": 10,
+  "invoice_no": "115",
+  "doc_date": "2023-04-15",
+  "amount": 50.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y11",
+  "line_no": 11,
+  "invoice_no": "142",
+  "doc_date": "2023-04-15",
+  "amount": 50.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y12",
+  "line_no": 12,
+  "invoice_no": "133",
+  "doc_date": "2023-04-15",
+  "amount": 374.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y13",
+  "line_no": 13,
+  "invoice_no": "95",
+  "doc_date": "2023-03-04",
+  "amount": 50.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y14",
+  "line_no": 14,
+  "invoice_no": "98",
+  "doc_date": "2023-03-09",
+  "amount": 295.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y15",
+  "line_no": 15,
+  "invoice_no": "99",
+  "doc_date": "2023-03-09",
+  "amount": 247.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y16",
+  "line_no": 16,
+  "invoice_no": "100",
+  "doc_date": "2023-03-11",
+  "amount": 69.0,
+  "check_flags": "year_implausible"
+ },
+ {
+  "ref": "y17",
+  "line_no": 17,
+  "invoice_no": "56",
+  "doc_date": "2025-12-21",
+  "amount": 297.5,
+  "check_flags": ""
+ },
+ {
+  "ref": "y18",
+  "line_no": 18,
+  "invoice_no": "9",
+  "doc_date": "2025-04-06",
+  "amount": 141.1,
+  "check_flags": ""
+ },
+ {
+  "ref": "y19",
+  "line_no": 19,
+  "invoice_no": "40",
+  "doc_date": "2025-12-15",
+  "amount": 111.0,
+  "check_flags": ""
+ },
+ {
+  "ref": "y20",
+  "line_no": 20,
+  "invoice_no": "79",
+  "doc_date": "2026-01-28",
+  "amount": 261.0,
+  "check_flags": ""
+ },
+ {
+  "ref": "y21",
+  "line_no": 21,
+  "invoice_no": "79",
+  "doc_date": "2026-01-19",
+  "amount": 414.6,
+  "check_flags": ""
+ },
+ {
+  "ref": "y22",
+  "line_no": 22,
+  "invoice_no": "68",
+  "doc_date": "2026-01-19",
+  "amount": 241.0,
+  "check_flags": ""
+ }
+]

@@ -1,0 +1,32 @@
+app_name = "kashef_reconciliation"
+app_title = "Kashef Reconciliation"
+app_publisher = "KCSC"
+app_description = "Supplier statement reconciliation for Kashef (Desk + chat tools)"
+app_email = "claude@kcsc.com.jo"
+app_license = "mit"
+
+# kashef_chat provides the file reader, the LLM providers and the chat;
+# erpnext provides Supplier and Company; the chat tools subclass Frappe
+# Assistant Core's BaseTool directly.
+required_apps = ["frappe_assistant_core", "kashef_chat", "erpnext"]
+
+# Chat tools, loaded by Frappe Assistant Core's ToolRegistry only while its
+# `custom_tools` plugin is enabled. Through FAC they reach both the Desk chat
+# and the mobile app (MCP).
+assistant_tools = [
+	"kashef_reconciliation.tools.IngestFileTool",
+	"kashef_reconciliation.tools.FindOpenTool",
+	"kashef_reconciliation.tools.StartTool",
+	"kashef_reconciliation.tools.GetSummaryTool",
+]
+
+# A new chat's Note only exists after the turn; fill in chat_session on what
+# the turn's tools created (see services/chat_link.py).
+kashef_chat_on_turn_saved = ["kashef_reconciliation.services.chat_link.on_turn_saved"]
+
+# In Kashef chat, references to these open the real Desk form instead of the
+# generic Document Viewer (which offers Save/Submit and shows header fields only;
+# review and completion belong in the form).
+kashef_chat_open_in_desk = ["Kashef Reconciliation", "Kashef Statement"]
+
+fixtures = [{"dt": "Kashef Statement Format", "filters": [["name", "in", ["SAP FBL1N"]]]}]

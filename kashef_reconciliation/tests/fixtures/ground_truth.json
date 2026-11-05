@@ -1,0 +1,175 @@
+{
+ "source": "photo of a handwritten supplier statement (anonymized: only invoice numbers, dates and amounts kept)",
+ "status": "CONFIRMED by user 2026-11-04",
+ "rows": [
+  {
+   "n": 1,
+   "invoice_no": "91",
+   "date": "23/02/2026",
+   "amount": "125",
+   "flagged": []
+  },
+  {
+   "n": 2,
+   "invoice_no": "108",
+   "date": "07/04/2026",
+   "amount": "20",
+   "flagged": [
+    "amount"
+   ]
+  },
+  {
+   "n": 3,
+   "invoice_no": "109",
+   "date": "07/04/2026",
+   "amount": "140",
+   "flagged": []
+  },
+  {
+   "n": 4,
+   "invoice_no": "110",
+   "date": "07/04/2026",
+   "amount": "176",
+   "flagged": []
+  },
+  {
+   "n": 5,
+   "invoice_no": "104",
+   "date": "13/03/2026",
+   "amount": "275",
+   "flagged": [
+    "date"
+   ]
+  },
+  {
+   "n": 6,
+   "invoice_no": "103",
+   "date": "31/03/2026",
+   "amount": "200",
+   "flagged": []
+  },
+  {
+   "n": 7,
+   "invoice_no": "105",
+   "date": "31/03/2026",
+   "amount": "50",
+   "flagged": []
+  },
+  {
+   "n": 8,
+   "invoice_no": "106",
+   "date": "31/03/2026",
+   "amount": "175",
+   "flagged": []
+  },
+  {
+   "n": 9,
+   "invoice_no": "112",
+   "date": "15/04/2026",
+   "amount": "415",
+   "flagged": []
+  },
+  {
+   "n": 10,
+   "invoice_no": "115",
+   "date": "15/04/2026",
+   "amount": "50",
+   "flagged": []
+  },
+  {
+   "n": 11,
+   "invoice_no": "114",
+   "date": "15/04/2026",
+   "amount": "50",
+   "flagged": []
+  },
+  {
+   "n": 12,
+   "invoice_no": "113",
+   "date": "15/04/2026",
+   "amount": "374",
+   "flagged": []
+  },
+  {
+   "n": 13,
+   "invoice_no": "95",
+   "date": "04/03/2026",
+   "amount": "50",
+   "flagged": []
+  },
+  {
+   "n": 14,
+   "invoice_no": "98",
+   "date": "09/03/2026",
+   "amount": "295",
+   "flagged": []
+  },
+  {
+   "n": 15,
+   "invoice_no": "99",
+   "date": "09/03/2026",
+   "amount": "247",
+   "flagged": []
+  },
+  {
+   "n": 16,
+   "invoice_no": "100",
+   "date": "11/03/2026",
+   "amount": "69",
+   "flagged": []
+  },
+  {
+   "n": 17,
+   "invoice_no": "56",
+   "date": "31/12/2025",
+   "amount": "297.50",
+   "flagged": [
+    "date",
+    "amount"
+   ],
+   "note": "user confirmed 31 (was 21)"
+  },
+  {
+   "n": 18,
+   "invoice_no": "9",
+   "date": "16/09/2025",
+   "amount": "140.1",
+   "flagged": [
+    "amount"
+   ],
+   "amount_accept": [
+    "140.1",
+    "1401"
+   ],
+   "note": "ambiguous: either value scored correct"
+  },
+  {
+   "n": 19,
+   "invoice_no": "40",
+   "date": "15/12/2025",
+   "amount": "111",
+   "flagged": []
+  },
+  {
+   "n": 20,
+   "invoice_no": "79",
+   "date": "28/01/2026",
+   "amount": "210",
+   "flagged": []
+  },
+  {
+   "n": 21,
+   "invoice_no": "69",
+   "date": "19/01/2026",
+   "amount": "414.60",
+   "flagged": []
+  },
+  {
+   "n": 22,
+   "invoice_no": "68",
+   "date": "19/01/2026",
+   "amount": "241",
+   "flagged": []
+  }
+ ]
+}

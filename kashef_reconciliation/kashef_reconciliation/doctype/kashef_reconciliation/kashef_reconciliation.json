@@ -1,0 +1,415 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 16:40:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "supplier",
+  "party_label",
+  "title",
+  "external_party_code",
+  "column_break_1",
+  "company",
+  "currency",
+  "period_from",
+  "period_to",
+  "chat_session",
+  "chat_turn_id",
+  "files_section",
+  "supplier_file",
+  "supplier_statement",
+  "column_break_2",
+  "our_source",
+  "our_file",
+  "our_statement",
+  "summary_section",
+  "summary_html",
+  "summary_detail_section",
+  "supplier_total",
+  "our_total",
+  "gap",
+  "gap_is_final",
+  "column_break_3",
+  "pending_review_count",
+  "matched_count",
+  "diff_count",
+  "suggested_count",
+  "only_supplier_count",
+  "only_ours_count",
+  "column_break_4",
+  "explained_by_pairs",
+  "only_supplier_amount",
+  "only_ours_amount",
+  "check_status",
+  "check_detail",
+  "last_run_on",
+  "items_section",
+  "items_filter_html",
+  "items",
+  "internal_section",
+  "settings_snapshot",
+  "rejected_pairs",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Awaiting Files\nProcessing\nReview\nReady to Complete\nCompleted\nCancelled",
+   "default": "Awaiting Files",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "options": "Supplier",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "party_label",
+   "fieldtype": "Data",
+   "label": "Party Label",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "external_party_code",
+   "fieldtype": "Data",
+   "label": "External Party Code"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "period_from",
+   "fieldtype": "Date",
+   "label": "Period From",
+   "description": "Empty = taken from our books."
+  },
+  {
+   "fieldname": "period_to",
+   "fieldtype": "Date",
+   "label": "Period To"
+  },
+  {
+   "fieldname": "chat_session",
+   "fieldtype": "Link",
+   "label": "Chat Session",
+   "options": "Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chat_turn_id",
+   "fieldtype": "Data",
+   "label": "Chat Turn",
+   "read_only": 1,
+   "hidden": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "files_section",
+   "fieldtype": "Section Break",
+   "label": "Files"
+  },
+  {
+   "fieldname": "supplier_file",
+   "fieldtype": "Attach",
+   "label": "Supplier Statement File"
+  },
+  {
+   "fieldname": "supplier_statement",
+   "fieldtype": "Link",
+   "label": "Supplier Statement",
+   "options": "Kashef Statement"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "our_source",
+   "fieldtype": "Select",
+   "label": "Our Books Source",
+   "options": "Uploaded File\nERPNext",
+   "default": "Uploaded File"
+  },
+  {
+   "fieldname": "our_file",
+   "fieldtype": "Attach",
+   "label": "Our Books File",
+   "depends_on": "eval:doc.our_source==\"Uploaded File\""
+  },
+  {
+   "fieldname": "our_statement",
+   "fieldtype": "Link",
+   "label": "Our Books Statement",
+   "options": "Kashef Statement"
+  },
+  {
+   "fieldname": "summary_section",
+   "fieldtype": "Section Break",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "summary_html",
+   "fieldtype": "HTML",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "summary_detail_section",
+   "fieldtype": "Section Break",
+   "label": "Totals and Counts",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "supplier_total",
+   "fieldtype": "Currency",
+   "label": "Supplier Total",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "our_total",
+   "fieldtype": "Currency",
+   "label": "Our Total",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "gap",
+   "fieldtype": "Currency",
+   "label": "Gap",
+   "read_only": 1,
+   "in_list_view": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "gap_is_final",
+   "fieldtype": "Check",
+   "label": "Gap Is Final",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pending_review_count",
+   "fieldtype": "Int",
+   "label": "Pending Review",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "matched_count",
+   "fieldtype": "Int",
+   "label": "Matched",
+   "read_only": 1
+  },
+  {
+   "fieldname": "diff_count",
+   "fieldtype": "Int",
+   "label": "With Differences",
+   "read_only": 1
+  },
+  {
+   "fieldname": "suggested_count",
+   "fieldtype": "Int",
+   "label": "Suggested",
+   "read_only": 1
+  },
+  {
+   "fieldname": "only_supplier_count",
+   "fieldtype": "Int",
+   "label": "Only on Supplier Statement",
+   "read_only": 1
+  },
+  {
+   "fieldname": "only_ours_count",
+   "fieldtype": "Int",
+   "label": "Only in Our Books",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "explained_by_pairs",
+   "fieldtype": "Currency",
+   "label": "Paired Differences",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "only_supplier_amount",
+   "fieldtype": "Currency",
+   "label": "Only on Supplier (amount)",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "only_ours_amount",
+   "fieldtype": "Currency",
+   "label": "Only in Our Books (amount)",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "check_status",
+   "fieldtype": "Select",
+   "label": "Independent Check",
+   "options": "None\nOK\nMismatch",
+   "default": "None",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_detail",
+   "fieldtype": "Small Text",
+   "label": "Check Detail",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_run_on",
+   "fieldtype": "Datetime",
+   "label": "Last Run",
+   "read_only": 1
+  },
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items_filter_html",
+   "fieldtype": "HTML",
+   "label": "Filter"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Kashef Reconciliation Item",
+   "cannot_add_rows": 1,
+   "cannot_delete_rows": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "internal_section",
+   "fieldtype": "Section Break",
+   "label": "Internal",
+   "collapsible": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "settings_snapshot",
+   "fieldtype": "Code",
+   "label": "Settings Snapshot",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rejected_pairs",
+   "fieldtype": "Code",
+   "label": "Rejected Pairs",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Kashef Reconciliation",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-05 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Kashef Reconciliation",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "if_owner": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "KRC-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "is_submittable": 1,
+ "title_field": "title"
+}

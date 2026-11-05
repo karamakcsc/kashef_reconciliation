@@ -1,0 +1,180 @@
+{
+ "actions": [],
+ "creation": "2026-11-04 16:40:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "readers_section",
+  "primary_reader_provider",
+  "primary_model_override",
+  "primary_image_mode",
+  "column_break_r1",
+  "enable_second_read",
+  "second_reader_provider",
+  "second_model_override",
+  "second_image_mode",
+  "strips_count",
+  "reader_timeout_sec",
+  "matching_section",
+  "amount_tolerance",
+  "date_tolerance_days",
+  "suggest_window_days",
+  "column_break_m1",
+  "year_window_days",
+  "limit_to_our_period",
+  "confusable_digit_pairs",
+  "find_open_days"
+ ],
+ "fields": [
+  {
+   "fieldname": "readers_section",
+   "fieldtype": "Section Break",
+   "label": "Readers"
+  },
+  {
+   "fieldname": "primary_reader_provider",
+   "fieldtype": "Data",
+   "label": "Primary Reader Provider",
+   "description": "Provider Name of a row in Kashef Chat Settings → Providers. Empty = Kashef Chat's File Reading Provider (else the chat provider)."
+  },
+  {
+   "fieldname": "primary_model_override",
+   "fieldtype": "Data",
+   "label": "Primary Model Override",
+   "description": "Optional model on the same credentials, e.g. a Claude model on an Anthropic row."
+  },
+  {
+   "fieldname": "primary_image_mode",
+   "fieldtype": "Select",
+   "label": "Primary Image Mode",
+   "options": "whole\nsplit\nstrips",
+   "default": "split"
+  },
+  {
+   "fieldname": "column_break_r1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enable_second_read",
+   "fieldtype": "Check",
+   "label": "Enable Second Read",
+   "default": "1"
+  },
+  {
+   "fieldname": "second_reader_provider",
+   "fieldtype": "Data",
+   "label": "Second Reader Provider",
+   "description": "Empty = same row as the primary reader."
+  },
+  {
+   "fieldname": "second_model_override",
+   "fieldtype": "Data",
+   "label": "Second Model Override",
+   "default": "gpt-4.1"
+  },
+  {
+   "fieldname": "second_image_mode",
+   "fieldtype": "Select",
+   "label": "Second Image Mode",
+   "options": "whole\nsplit\nstrips",
+   "default": "whole"
+  },
+  {
+   "fieldname": "strips_count",
+   "fieldtype": "Int",
+   "label": "Strips Count",
+   "default": "3"
+  },
+  {
+   "fieldname": "reader_timeout_sec",
+   "fieldtype": "Int",
+   "label": "Reader Timeout (sec)",
+   "default": "120"
+  },
+  {
+   "fieldname": "matching_section",
+   "fieldtype": "Section Break",
+   "label": "Matching"
+  },
+  {
+   "fieldname": "amount_tolerance",
+   "fieldtype": "Float",
+   "label": "Amount Tolerance",
+   "default": "0.005",
+   "precision": "3"
+  },
+  {
+   "fieldname": "date_tolerance_days",
+   "fieldtype": "Int",
+   "label": "Date Tolerance (days)",
+   "default": "0"
+  },
+  {
+   "fieldname": "suggest_window_days",
+   "fieldtype": "Int",
+   "label": "Suggestion Window (days)",
+   "default": "45"
+  },
+  {
+   "fieldname": "column_break_m1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "year_window_days",
+   "fieldtype": "Int",
+   "label": "Plausible Age (days)",
+   "default": "730",
+   "description": "A date older than this, or in the future, sends the row to review."
+  },
+  {
+   "fieldname": "limit_to_our_period",
+   "fieldtype": "Check",
+   "label": "Limit to Our Books Period",
+   "default": "1"
+  },
+  {
+   "fieldname": "confusable_digit_pairs",
+   "fieldtype": "Data",
+   "label": "Confusable Digit Pairs",
+   "default": "23,78,05,62,19,69,43",
+   "description": "Handwritten digit pairs that are easy to misread, as two-digit pairs separated by commas."
+  },
+  {
+   "fieldname": "find_open_days",
+   "fieldtype": "Int",
+   "label": "Find Open Window (days)",
+   "default": "30"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-04 16:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Kashef Reconciliation Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 1
+}

@@ -1,0 +1,69 @@
+"""Reader and matching settings. Switching models is a settings change only:
+a reader is (provider row in Kashef Chat Settings → Providers, optional model
+override on the same credentials, image mode). Adding rows or keys is never
+done from here."""
+
+import json
+from decimal import Decimal
+
+import frappe
+from frappe import _
+
+from kashef_reconciliation.services import match
+
+
+def get():
+	return frappe.get_single("Kashef Reconciliation Settings")
+
+
+def _provider_row(provider_name):
+	chat = frappe.get_single("Kashef Chat Settings")
+	if provider_name:
+		for row in chat.providers:
+			if row.provider_name == provider_name and row.is_enabled:
+				return row
+		frappe.throw(
+			_("Reader provider {0} is not an enabled row in Kashef Chat Settings").format(provider_name)
+		)
+	# Same fallback chain the chat uses for reading files.
+	return chat.get_file_reading_provider_row(chat.get_provider_row())
+
+
+def reader(which="primary"):
+	"""{"row", "model", "mode", "timeout"} for the primary or second reader."""
+	s = get()
+	if which == "second":
+		row = _provider_row(s.second_reader_provider or s.primary_reader_provider)
+		model, mode = s.second_model_override, s.second_image_mode or "whole"
+	else:
+		row = _provider_row(s.primary_reader_provider)
+		model, mode = s.primary_model_override, s.primary_image_mode or "split"
+	return {
+		"row": row,
+		"model": (model or "").strip() or row.model,
+		"mode": mode,
+		"timeout": s.reader_timeout_sec or 120,
+		"strips": max(2, s.strips_count or 3),
+	}
+
+
+def match_cfg():
+	s = get()
+	return {
+		"amount_tol": Decimal(str(s.amount_tolerance if s.amount_tolerance is not None else 0.005)),
+		"date_tol_days": s.date_tolerance_days or 0,
+		"suggest_days": s.suggest_window_days or 45,
+		"confusables": match.parse_confusables(s.confusable_digit_pairs),
+		"limit_to_our_period": bool(s.limit_to_our_period),
+	}
+
+
+def snapshot(cfg):
+	"""JSON copy of the matching settings used for a run (re-runs are explainable)."""
+	return json.dumps(
+		{
+			**cfg,
+			"amount_tol": str(cfg["amount_tol"]),
+			"confusables": ["".join(sorted(p)) for p in cfg["confusables"]],
+		}
+	)

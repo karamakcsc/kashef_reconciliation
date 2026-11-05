@@ -1,0 +1,503 @@
+{
+ "model": "gpt-4.1",
+ "mode": "whole",
+ "run": 3,
+ "output": {
+  "header": {
+   "party_name_raw": "سامر محمد الخطيب",
+   "doc_title": "كشف حساب",
+   "date_raw": "",
+   "addressee_raw": ""
+  },
+  "columns_raw": [
+   "ت",
+   "رقم الفاتورة",
+   "تاريخها",
+   "قيمتها",
+   "ملاحظات"
+  ],
+  "rows": [
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٩١",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٣/٣",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "١٢٥",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١٠٨",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/٧",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٧٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١٠٩",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٤",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "١٤٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١١٠",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٤",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "١٣٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١١١",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٤",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "١٧٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١١٢",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٤",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "١٥٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١١٣",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٤",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٧٤",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٩٥",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٥",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٥٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١١٤",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٥",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٥٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١١٥",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٤/١٥",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٥٠",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٩٨",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٣/٩",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٢٩٥",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٩٩",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٣/٩",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٢٤٧",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "١٠٠",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/٣/١١",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٧٩",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٥٦",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٥/١٢/٢١",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٢٨٧,٥",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٤٠",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٥/٦/١٥",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "١٤١,١",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٧٩",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٦/١/٢٨",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "١١١",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٦٩",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/١/١٩",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٢١١",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٦٩",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/١/١٩",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٤١٤,٧",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   },
+   {
+    "cells": [
+     {
+      "column": "ت",
+      "value": "٦٨",
+      "uncertain": false
+     },
+     {
+      "column": "رقم الفاتورة",
+      "value": "",
+      "uncertain": false
+     },
+     {
+      "column": "تاريخها",
+      "value": "٢٠٢٣/١/١٩",
+      "uncertain": false
+     },
+     {
+      "column": "قيمتها",
+      "value": "٢٤١",
+      "uncertain": false
+     }
+    ],
+    "struck": false
+   }
+  ],
+  "written_totals": [
+   {
+    "label": "المجموع",
+    "value_raw": ""
+   }
+  ]
+ }
+}
