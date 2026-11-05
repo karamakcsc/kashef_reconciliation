@@ -150,13 +150,14 @@ bench --site <site> execute kashef_reconciliation.tests.integration_checks.run  
 
 The fixtures are **anonymized**. Only invoice numbers, dates and amounts of a
 real handwritten statement are kept; the SAP sample's identifiers and the
-letterhead are made up. To run the pure tests against real samples, keep them
-**outside the repo** (e.g. `~/kashef_samples/`, git-ignored as
-`local_samples/` if placed inside) with the same file names as
-`tests/fixtures/`, and point the tests at that folder:
+letterhead are made up. Real samples go in `local_samples/` at the repo root.
+That folder is git-ignored, so keep its permissions at 700 and never commit
+it. Use the same file names as `tests/fixtures/` and run the pure tests against
+them:
 
 ```bash
-KASHEF_RECON_FIXTURES=~/kashef_samples ../../env/bin/python -m unittest kashef_reconciliation.tests.test_normalize_match
+cd apps/kashef_reconciliation
+KASHEF_RECON_FIXTURES=local_samples ../../env/bin/python -m unittest kashef_reconciliation.tests.test_normalize_match
 ```
 
 ## License
