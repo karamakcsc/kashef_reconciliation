@@ -34,6 +34,10 @@ COMPUTED = (
 	"last_run_on",
 	"settings_snapshot",
 	"rejected_pairs",
+	"excluded_lines",
+	"excluded_count",
+	"excluded_supplier_amount",
+	"excluded_our_amount",
 	"chat_session",
 	"chat_turn_id",
 	"currency",
@@ -63,7 +67,7 @@ def reject_computed_changes(doc, before, computed, tables):
 	if problems:
 		frappe.throw(
 			_(
-				"These fields change only through the reconciliation's own actions (Read Files, Run Reconciliation, Correct, Confirm, Reject Pair): {0}"
+				"These fields change only through the reconciliation's own actions (Read Files, Run Reconciliation, Correct, Confirm, Reject Pair, Exclude): {0}"
 			).format("; ".join(problems[:5])),
 			title=_("Not editable"),
 		)
@@ -107,6 +111,16 @@ class NoDefaultCompany:
 
 
 class KashefReconciliation(NoDefaultCompany, Document):
+	def onload(self):
+		# Reason codes in words, in the user's language: the same labels the chat
+		# summary uses (services/chat_text.py), so Desk and chat agree.
+		from kashef_reconciliation.services import chat_text
+
+		self.set_onload(
+			"reason_labels",
+			{code: chat_text.reason_label(code, frappe.local.lang) for code in chat_text.REASONS},
+		)
+
 	def validate(self):
 		# The title is the party, else the document name: an empty party_label as
 		# title_field showed "undefined" in the sidebar and the name twice.

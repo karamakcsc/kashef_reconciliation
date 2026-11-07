@@ -14,6 +14,7 @@ const RESULT_COLORS = {
 	"Suggested Match": "blue",
 	"Only on Supplier Statement": "red",
 	"Only in Our Books": "yellow",
+	Excluded: "gray",
 };
 const LTR_FIELDS = [
 	"invoice_no",
@@ -27,21 +28,18 @@ const LTR_FIELDS = [
 	"date_diff_days",
 ];
 const API = "kashef_reconciliation.api.";
-// The Reason column is one unit wide: short labels there, the full codes on
-// hover (title) and in the row form.
-const REASON_SHORT = {
-	outside_period: __("period"),
-	digit_confusion: __("digit"),
-	transposition: __("swap"),
-	amount_separator_shift: __("comma"),
-	date_day_month_swap: __("d/m"),
-	year_only: __("year"),
-	year_implausible: __("year?"),
-	duplicate: __("dup"),
-	amount_and_date_only: __("amt+date"),
-	balance_break: __("balance"),
-	amount_missing: __("no amt"),
-};
+
+// Reason codes in words, in the user's language. The labels come from the
+// server (onload), the same ones the chat summary uses; codes never reach the
+// user.
+function reason_labels(frm, row) {
+	const labels = (frm.doc.__onload && frm.doc.__onload.reason_labels) || {};
+	const codes = [
+		...(row.diff_flags || "").split(","),
+		...(row.reason_code || "").split(","),
+	].filter(Boolean);
+	return [...new Set(codes)].map((c) => labels[c] || c);
+}
 
 frappe.ui.form.on("Kashef Reconciliation", {
 	setup(frm) {
@@ -66,11 +64,19 @@ frappe.ui.form.on("Kashef Reconciliation", {
 
 		if (frm.doc.docstatus === 0) {
 			frm.add_custom_button(__("Read Files"), () =>
-				call(frm, "read_files", { reconciliation: frm.doc.name }, __("Reading files…"))
+				call(
+					frm,
+					"read_files",
+					{ reconciliation: frm.doc.name },
+					__("Reading files…")
+				).then(() =>
+					frappe.show_alert({
+						message: __("Files sent for reading. Matching runs when both are ready."),
+						indicator: "blue",
+					})
+				)
 			);
-			frm.add_custom_button(__("Run Reconciliation"), () =>
-				call(frm, "run_reconciliation", { reconciliation: frm.doc.name }, __("Matching…"))
-			);
+			frm.add_custom_button(__("Run Reconciliation"), () => run_reconciliation(frm));
 			if (year_rows(frm).length) {
 				frm.add_custom_button(__("Fix Year"), () => fix_year_dialog(frm));
 			}
@@ -109,19 +115,84 @@ frappe.ui.form.on("Kashef Reconciliation Item", {
 				.on("click", fn)
 				.appendTo($bar);
 
+		$wrapper.find(".kashef-row-details").remove();
+		$(row_details_html(frm, row)).insertAfter($bar);
+
+		// Every action closes the row form first. On poc, Confirm left the form
+		// open while the "Needs Review" filter hid its (now decided) row, so the
+		// form's dark backdrop stayed and the page looked frozen until a reload.
+		const act = (fn) => () => {
+			$bar.find("button").prop("disabled", true);
+			close_row_form(frm, cdn);
+			fn();
+		};
 		if (row.supplier_line_ref) button(__("View Source Page"), () => view_source(frm, row));
-		if (frm.doc.docstatus !== 0 || row.review_decision !== "Pending") return;
-		button(__("Correct"), () => correct_dialog(frm, row), "btn-primary");
-		button(__("Confirm"), () => decide(frm, row, "Confirmed"));
-		if (row.supplier_line_ref && row.our_line_ref)
-			button(__("Reject Pair"), () => decide(frm, row, "Rejected"));
+		if (frm.doc.docstatus !== 0) return;
+		if (row.review_decision === "Excluded") {
+			button(
+				__("Include Again"),
+				act(() => include(frm, row)),
+				"btn-primary"
+			);
+			return;
+		}
+		if (row.review_decision === "Pending") {
+			button(
+				__("Correct"),
+				act(() => correct_dialog(frm, row)),
+				"btn-primary"
+			);
+			button(
+				__("Confirm"),
+				act(() => confirm_dialog(frm, row))
+			);
+			if (row.supplier_line_ref && row.our_line_ref)
+				button(
+					__("Reject Pair"),
+					act(() => reject_dialog(frm, row))
+				);
+		}
+		button(
+			__("Exclude"),
+			act(() => exclude_dialog(frm, row))
+		);
 	},
 });
+
+function close_row_form(frm, cdn) {
+	const grid_row = frm.fields_dict.items.grid.grid_rows_by_docname[cdn];
+	if (grid_row && grid_row.grid_form && grid_row.wrapper.hasClass("grid-row-open"))
+		grid_row.toggle_view(false);
+}
 
 function call(frm, method, args, message) {
 	return frappe
 		.call({ method: API + method, args, freeze: true, freeze_message: message })
-		.then(() => frm.reload_doc());
+		.then((r) => frm.reload_doc().then(() => r));
+}
+
+// Always say what happened: a re-run that changed nothing used to look like
+// the button had done nothing.
+function run_reconciliation(frm) {
+	call(frm, "run_reconciliation", { reconciliation: frm.doc.name }, __("Matching…")).then(
+		(r) => {
+			const m = (r && r.message) || {};
+			const pending = cint((m.counts || {}).pending_review);
+			let message;
+			if (m.not_ready) {
+				message = __("Both statements must be read before matching. Status: {0}", [
+					__(m.status || ""),
+				]);
+			} else if (m.changed) {
+				message = __("Matching updated. {0} rows pending review.", [pending]);
+			} else {
+				message = __("Matching re-run: nothing changed. {0} rows pending review.", [
+					pending,
+				]);
+			}
+			frappe.show_alert({ message, indicator: m.not_ready ? "orange" : "green" }, 7);
+		}
+	);
 }
 
 // No Submit (and no "Submit this document to confirm") while rows are pending.
@@ -216,9 +287,28 @@ function render_summary(frm) {
 		d.only_ours_amount
 	)}</td>
 				<th>${__("Paired differences")}</th><td>${money(frm, d.explained_by_pairs)}</td></tr>
+			${excluded_summary_row(frm)}
 		</table></div>
+		${
+			cint(d.excluded_count)
+				? `<p class="text-muted small">${__(
+						"Excluded lines are left out of both totals and the gap."
+				  )}</p>`
+				: ""
+		}
 		<div>${check}</div>
 		<pre class="small text-muted">${frappe.utils.escape_html(d.check_detail || "")}</pre>`);
+}
+
+function excluded_summary_row(frm) {
+	const d = frm.doc;
+	if (!cint(d.excluded_count)) return "";
+	return `<tr><th>${__("Excluded lines")}</th><td>${count(d.excluded_count)}</td>
+		<th>${__("Excluded from supplier statement")}</th><td>${money(
+		frm,
+		d.excluded_supplier_amount
+	)}</td>
+		<th>${__("Excluded from our books")}</th><td>${money(frm, d.excluded_our_amount)}</td></tr>`;
 }
 
 // ---------------------------------------------------------------- grid
@@ -233,9 +323,14 @@ function render_filter(frm) {
 			__("Needs Review"),
 			items.filter((r) => r.review_decision === "Pending").length,
 		],
-		["diff", __("Differences"), items.filter((r) => r.result !== "Matched").length],
+		[
+			"diff",
+			__("Differences"),
+			items.filter((r) => !["Matched", "Excluded"].includes(r.result)).length,
+		],
+		["excluded", __("Excluded"), items.filter((r) => r.result === "Excluded").length],
 		["all", __("All"), items.length],
-	];
+	].filter(([key, , n]) => key !== "excluded" || n);
 	field.$wrapper.html(
 		`<div class="btn-group btn-group-sm" role="group">${buttons
 			.map(
@@ -245,7 +340,9 @@ function render_filter(frm) {
 					}" data-filter="${key}">${label} <span dir="ltr">(${n})</span></button>`
 			)
 			.join("")}</div>
-		<p class="text-muted small mt-2">${__("Click a row to correct, confirm or reject it.")}</p>`
+		<p class="text-muted small mt-2">${__(
+			"Click a row to correct, confirm, reject or exclude it."
+		)}</p>`
 	);
 	field.$wrapper.find("button").on("click", (e) => {
 		frm.kashef_filter = $(e.currentTarget).attr("data-filter");
@@ -256,7 +353,8 @@ function render_filter(frm) {
 
 function visible(frm, row) {
 	if (frm.kashef_filter === "review") return row.review_decision === "Pending";
-	if (frm.kashef_filter === "diff") return row.result !== "Matched";
+	if (frm.kashef_filter === "diff") return !["Matched", "Excluded"].includes(row.result);
+	if (frm.kashef_filter === "excluded") return row.result === "Excluded";
 	return true;
 }
 
@@ -277,7 +375,8 @@ function decorate_grid(frm) {
 	if (!grid) return;
 	(grid.grid_rows || []).forEach((row) => {
 		const $row = $(row.wrapper);
-		$row.toggle(visible(frm, row.doc));
+		// Never hide a row whose form is open: its backdrop would stay behind.
+		$row.toggle(visible(frm, row.doc) || $row.hasClass("grid-row-open"));
 		const $result = $row.find('[data-fieldname="result"] .static-area');
 		const color = RESULT_COLORS[row.doc.result] || "gray";
 		if ($result.length && !$result.find(".indicator-pill").length && row.doc.result) {
@@ -290,12 +389,10 @@ function decorate_grid(frm) {
 		LTR_FIELDS.forEach((f) =>
 			$row.find(`[data-fieldname="${f}"] .static-area`).attr("dir", "ltr")
 		);
-		const codes = (row.doc.reason_code || "").split(",").filter(Boolean);
+		const labels = reason_labels(frm, row.doc);
 		const $reason = $row.find('[data-fieldname="reason_code"] .static-area');
-		if ($reason.length && codes.length) {
-			$reason
-				.text(codes.map((c) => REASON_SHORT[c] || c).join(" · "))
-				.attr("title", codes.join(", "));
+		if ($reason.length) {
+			$reason.text(labels.join(" · ")).attr("title", labels.join("\n")).attr("dir", "auto");
 		}
 		// The columns can't hold NULL, so a side with no line stores 0: show it empty.
 		if (!row.doc.our_line_ref) $row.find('[data-fieldname="o_amount"] .static-area').text("");
@@ -304,13 +401,260 @@ function decorate_grid(frm) {
 	});
 }
 
-async function decide(frm, row, decision) {
-	await frappe.call({
-		method: API + "decide_item",
-		args: { reconciliation: frm.doc.name, item: row.name, decision },
-		freeze: true,
+// ---------------------------------------------------------------- row details and actions
+
+function esc(value) {
+	return frappe.utils.escape_html(value == null ? "" : String(value));
+}
+
+function fmt_date(value) {
+	return value ? frappe.datetime.str_to_user(value) : "—";
+}
+
+function line_text(frm, side, row) {
+	const [inv, date, amount] =
+		side === "supplier"
+			? [row.s_invoice_no, row.s_date, row.s_amount]
+			: [row.o_invoice_no, row.o_date, row.o_amount];
+	return ltr(
+		[
+			esc(inv || "—"),
+			esc(fmt_date(date)),
+			format_currency(amount || 0, frm.doc.currency),
+		].join(" · ")
+	);
+}
+
+function second_reading(row) {
+	try {
+		return row.second_read_values ? JSON.parse(row.second_read_values) : null;
+	} catch (e) {
+		return null;
+	}
+}
+
+// Shown at the top of the row form: why the row is here, what the second reader
+// read, and what was decided. All in words; the codes stay in the database.
+function row_details_html(frm, row) {
+	const parts = [];
+	const labels = reason_labels(frm, row);
+	if (labels.length) {
+		parts.push(
+			`<div><b>${__("Why this row needs attention")}:</b><ul class="mb-1">${labels
+				.map((l) => `<li dir="auto">${esc(l)}</li>`)
+				.join("")}</ul></div>`
+		);
+	}
+	const second = second_reading(row);
+	const mismatch = (row.second_read_mismatch || "").split(",").filter(Boolean);
+	if (second && mismatch.length) {
+		const names = { invoice_no: __("Invoice No"), doc_date: __("Date"), amount: __("Amount") };
+		parts.push(
+			`<div class="mb-1"><b>${__("The second reading differs")}:</b> ${mismatch
+				.map(
+					(f) =>
+						`${names[f] || esc(f)} ${ltr(
+							esc(
+								f === "doc_date"
+									? fmt_date(second[f])
+									: f === "amount"
+									? format_currency(second[f], frm.doc.currency)
+									: second[f]
+							)
+						)}`
+				)
+				.join(" · ")}. ${__("Check the source page, then Correct if needed.")}</div>`
+		);
+	} else if (mismatch.length && row.supplier_line_ref) {
+		// Aligned to a different row by position: its values would mislead.
+		parts.push(
+			`<div class="mb-1">${__(
+				"The second reading could not be matched to this line. Check the source page."
+			)}</div>`
+		);
+	}
+	if (row.decision_detail) {
+		parts.push(
+			`<div class="mb-1"><b>${__(row.review_decision)}:</b> <span dir="auto">${esc(
+				row.decision_detail
+			)}</span>${
+				row.reviewed_by
+					? ` <span class="text-muted">— ${esc(row.reviewed_by)} · ${esc(
+							frappe.datetime.str_to_user(row.reviewed_on)
+					  )}</span>`
+					: ""
+			}</div>`
+		);
+	}
+	if (row.review_comment) {
+		parts.push(
+			`<div class="mb-1"><b>${__("Comment")}:</b> <span dir="auto">${esc(
+				row.review_comment
+			)}</span></div>`
+		);
+	}
+	return parts.length
+		? `<div class="kashef-row-details alert alert-light small mb-3">${parts.join("")}</div>`
+		: "";
+}
+
+function post(frm, method, args, done_message) {
+	return frappe
+		.call({
+			method: API + method,
+			args: { reconciliation: frm.doc.name, ...args },
+			freeze: true,
+		})
+		.then(() => frm.reload_doc())
+		.then(() => frappe.show_alert({ message: done_message, indicator: "green" }, 5));
+}
+
+// Says exactly what a Confirm means for this row before it is recorded; the
+// same words (from the server) stay on the row afterwards.
+function confirm_dialog(frm, row) {
+	const has_s = !!row.supplier_line_ref;
+	const has_o = !!row.our_line_ref;
+	const items = [];
+	if (has_s && has_o) {
+		items.push(__("Supplier: {0}", [line_text(frm, "supplier", row)]));
+		items.push(__("Our books: {0}", [line_text(frm, "ours", row)]));
+		if (flt(row.amount_diff))
+			items.push(
+				__("Amount difference {0} is accepted and stays in the gap.", [
+					ltr(format_currency(row.amount_diff, frm.doc.currency)),
+				])
+			);
+		if (cint(row.date_diff_days))
+			items.push(
+				__("Date difference of {0} days is accepted.", [Math.abs(row.date_diff_days)])
+			);
+		if (row.s_invoice_no !== row.o_invoice_no)
+			items.push(
+				__("Invoice numbers differ: {0} and {1}.", [
+					ltr(esc(row.s_invoice_no || "—")),
+					ltr(esc(row.o_invoice_no || "—")),
+				])
+			);
+	} else if (has_s) {
+		items.push(line_text(frm, "supplier", row));
+		items.push(
+			__(
+				"It is on the supplier statement and not in our books. It stays in the gap as an open item."
+			)
+		);
+	} else {
+		items.push(line_text(frm, "ours", row));
+		items.push(
+			__(
+				"It is in our books and not on the supplier statement. It stays in the gap as an open item."
+			)
+		);
+	}
+	const lead =
+		has_s && has_o
+			? __("You confirm these two lines are the same invoice:")
+			: __("You confirm this line as it is:");
+	const d = new frappe.ui.Dialog({
+		title: __("Confirm {0}", [row.invoice_no || ""]),
+		fields: [
+			{
+				fieldname: "what",
+				fieldtype: "HTML",
+				options: `<p>${lead}</p><ul>${items
+					.map((i) => `<li>${i}</li>`)
+					.join("")}</ul><p class="text-muted small">${__(
+					"If a value was misread, use Correct instead."
+				)}</p>`,
+			},
+			{ fieldname: "comment", fieldtype: "Small Text", label: __("Comment (optional)") },
+		],
+		primary_action_label: __("Confirm"),
+		primary_action(v) {
+			d.get_primary_btn().prop("disabled", true);
+			d.hide();
+			post(
+				frm,
+				"decide_item",
+				{ item: row.name, decision: "Confirmed", comment: v.comment || "" },
+				__("Row {0} confirmed", [row.invoice_no || ""])
+			);
+		},
 	});
-	frm.reload_doc();
+	d.show();
+}
+
+function reject_dialog(frm, row) {
+	frappe.confirm(
+		__(
+			"Reject this pairing? Supplier {0} and our {1} are then treated as different invoices.",
+			[line_text(frm, "supplier", row), line_text(frm, "ours", row)]
+		),
+		() =>
+			post(
+				frm,
+				"decide_item",
+				{ item: row.name, decision: "Rejected" },
+				__("Pairing rejected")
+			)
+	);
+}
+
+function exclude_dialog(frm, row) {
+	const sides = [
+		row.supplier_line_ref && {
+			label: __("Supplier statement: {0}", [line_text(frm, "supplier", row)]),
+			value: "supplier",
+			checked: 1,
+		},
+		row.our_line_ref && {
+			label: __("Our books: {0}", [line_text(frm, "ours", row)]),
+			value: "ours",
+			checked: 1,
+		},
+	].filter(Boolean);
+	const d = new frappe.ui.Dialog({
+		title: __("Exclude {0}", [row.invoice_no || ""]),
+		fields: [
+			{
+				fieldname: "info",
+				fieldtype: "HTML",
+				options: `<p class="text-muted small">${__(
+					"The line is left out of matching, both totals and the gap, for this reconciliation only. The statement keeps it, and Include Again undoes this."
+				)}</p>`,
+			},
+			{
+				fieldname: "sides",
+				fieldtype: "MultiCheck",
+				label: __("Lines to exclude"),
+				columns: 1,
+				options: sides,
+			},
+			{
+				fieldname: "reason",
+				fieldtype: "Small Text",
+				label: __("Reason"),
+				reqd: 1,
+				description: __("For example: opening balance, another period, not an invoice."),
+			},
+		],
+		primary_action_label: __("Exclude"),
+		primary_action(v) {
+			const chosen = d.fields_dict.sides.get_checked_options();
+			if (!chosen.length) return frappe.msgprint(__("Choose at least one line"));
+			d.hide();
+			post(
+				frm,
+				"exclude_item",
+				{ item: row.name, sides: JSON.stringify(chosen), reason: v.reason },
+				__("Excluded from the reconciliation")
+			);
+		},
+	});
+	d.show();
+}
+
+function include(frm, row) {
+	post(frm, "include_item", { item: row.name }, __("Included again"));
 }
 
 function correct_dialog(frm, row) {
@@ -322,9 +666,41 @@ function correct_dialog(frm, row) {
 			? [row.s_invoice_no, row.s_date, row.s_amount]
 			: [row.o_invoice_no, row.o_date, row.o_amount];
 	const [inv, date, amount] = values(side);
+	const second = has_s ? second_reading(row) : null;
+	const second_fields = second
+		? [
+				{
+					fieldname: "second",
+					fieldtype: "HTML",
+					options: `<p class="small">${__(
+						"Second reading of this line: {0}. It is often wrong on dates; check the source page.",
+						[
+							ltr(
+								[
+									esc(second.invoice_no || "—"),
+									esc(fmt_date(second.doc_date)),
+									format_currency(second.amount, frm.doc.currency),
+								].join(" · ")
+							),
+						]
+					)}</p>`,
+				},
+				{
+					fieldname: "use_second",
+					fieldtype: "Button",
+					label: __("Use second reading for invoice no. and amount"),
+					click: () => {
+						d.set_value("side", "supplier");
+						if (second.invoice_no) d.set_value("invoice_no", second.invoice_no);
+						if (second.amount != null) d.set_value("amount", flt(second.amount));
+					},
+				},
+		  ]
+		: [];
 	const d = new frappe.ui.Dialog({
 		title: __("Correct {0}", [row.invoice_no || ""]),
 		fields: [
+			...second_fields,
 			{
 				fieldname: "side",
 				fieldtype: "Select",
@@ -363,10 +739,9 @@ function correct_dialog(frm, row) {
 				d.hide();
 				return;
 			}
-			frappe.call({ method: API + "correct_item", args, freeze: true }).then(() => {
-				d.hide();
-				frm.reload_doc();
-			});
+			d.hide();
+			const { reconciliation, ...rest } = args;
+			post(frm, "correct_item", rest, __("Correction saved and matching re-run"));
 		},
 	});
 	d.show();

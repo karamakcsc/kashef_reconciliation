@@ -22,10 +22,13 @@
   "needs_review",
   "match_pass",
   "second_read_mismatch",
+  "second_read_values",
   "unit_label",
   "column_break_2",
   "reviewed_by",
   "reviewed_on",
+  "decision_detail",
+  "review_comment",
   "supplier_line_ref",
   "our_line_ref",
   "input_fingerprint"
@@ -35,7 +38,7 @@
    "fieldname": "result",
    "fieldtype": "Select",
    "label": "Result",
-   "options": "Matched\nMatched with Differences\nSuggested Match\nOnly on Supplier Statement\nOnly in Our Books",
+   "options": "Matched\nMatched with Differences\nSuggested Match\nOnly on Supplier Statement\nOnly in Our Books\nExcluded",
    "in_list_view": 1,
    "columns": 3,
    "read_only": 1
@@ -84,7 +87,7 @@
    "fieldname": "review_decision",
    "fieldtype": "Select",
    "label": "Review",
-   "options": "Not Required\nPending\nConfirmed\nRejected",
+   "options": "Not Required\nPending\nConfirmed\nRejected\nExcluded",
    "default": "Pending",
    "in_list_view": 1,
    "columns": 1,
@@ -154,6 +157,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "second_read_values",
+   "fieldtype": "Small Text",
+   "label": "Second Reading",
+   "read_only": 1,
+   "description": "What the second reader read for this line (JSON)",
+   "hidden": 1
+  },
+  {
    "fieldname": "unit_label",
    "fieldtype": "Data",
    "label": "Source Unit",
@@ -174,6 +185,18 @@
    "fieldname": "reviewed_on",
    "fieldtype": "Datetime",
    "label": "Reviewed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_detail",
+   "fieldtype": "Small Text",
+   "label": "What Was Decided",
+   "read_only": 1
+  },
+  {
+   "fieldname": "review_comment",
+   "fieldtype": "Small Text",
+   "label": "Reviewer Comment",
    "read_only": 1
   },
   {

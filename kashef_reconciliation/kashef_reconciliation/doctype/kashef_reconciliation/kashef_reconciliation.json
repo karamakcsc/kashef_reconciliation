@@ -41,6 +41,9 @@
   "explained_by_pairs",
   "only_supplier_amount",
   "only_ours_amount",
+  "excluded_count",
+  "excluded_supplier_amount",
+  "excluded_our_amount",
   "check_status",
   "check_detail",
   "last_run_on",
@@ -50,6 +53,7 @@
   "internal_section",
   "settings_snapshot",
   "rejected_pairs",
+  "excluded_lines",
   "amended_from"
  ],
  "fields": [
@@ -285,6 +289,26 @@
    "options": "currency"
   },
   {
+   "fieldname": "excluded_count",
+   "fieldtype": "Int",
+   "label": "Excluded Lines",
+   "read_only": 1
+  },
+  {
+   "fieldname": "excluded_supplier_amount",
+   "fieldtype": "Currency",
+   "label": "Excluded from Supplier Statement",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "excluded_our_amount",
+   "fieldtype": "Currency",
+   "label": "Excluded from Our Books",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
    "fieldname": "check_status",
    "fieldtype": "Select",
    "label": "Independent Check",
@@ -341,6 +365,13 @@
    "fieldname": "rejected_pairs",
    "fieldtype": "Code",
    "label": "Rejected Pairs",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "excluded_lines",
+   "fieldtype": "Code",
+   "label": "Excluded Lines (log)",
    "options": "JSON",
    "read_only": 1
   },

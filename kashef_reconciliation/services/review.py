@@ -16,12 +16,13 @@ from decimal import Decimal
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, now_datetime
+from frappe.utils import formatdate, getdate, now_datetime
 
 from kashef_reconciliation.services import ingest, match, normalize, permissions, rowsync, settings
 from kashef_reconciliation.services.permissions import RECON, STATEMENT
 
 DECIDED = ("Confirmed", "Rejected")
+EXCLUDED = "Excluded"
 FIELD_LABELS = {"invoice_no": "invoice_no", "doc_date": "doc_date", "amount": "amount"}
 
 
@@ -53,16 +54,24 @@ def run_matching(user, name, rec=None):
 	s_st, o_st = _statement(rec.supplier_statement, user), _statement(rec.our_statement, user)
 	if not (s_st and o_st and s_st.extraction_status == "Ready" and o_st.extraction_status == "Ready"):
 		status = "Processing" if (s_st or o_st) else "Awaiting Files"
+		rec.flags.kashef_changed = rec.status != status
 		if rec.status != status:
 			rec.status = status
 			_save(rec)
+		rec.flags.kashef_not_ready = True
 		return rec
 
 	cfg = settings.match_cfg()
 	period = (getdate(rec.period_from), getdate(rec.period_to)) if rec.period_from and rec.period_to else None
 	rejected = json.loads(rec.rejected_pairs or "[]")
+	exclusions = {e["ref"]: e for e in _exclusions(rec)}
 	res = match.reconcile(
-		[_line_dict(l) for l in s_st.lines], [_line_dict(l) for l in o_st.lines], cfg, rejected, period
+		[_line_dict(l) for l in s_st.lines],
+		[_line_dict(l) for l in o_st.lines],
+		cfg,
+		rejected,
+		period,
+		excluded=exclusions,
 	)
 
 	second = json.loads(s_st.second_read_json or "{}").get("lines", {})
@@ -71,7 +80,7 @@ def run_matching(user, name, rec=None):
 	new_rows = []
 	for it in res["items"]:
 		s, o = it["s"] or {}, it["o"] or {}
-		mismatch = []
+		mismatch, second_values = [], None
 		if it["needs_review"] and s:
 			values = second.get(str(s["line_no"]))
 			if values:
@@ -80,8 +89,23 @@ def run_matching(user, name, rec=None):
 					for f in normalize.FIELDS
 					if f not in corrected.get(s["ref"], set()) and str(s.get(f)) != str(values.get(f))
 				]
+				# The values themselves, not just which fields differ: on poc the
+				# second reader had 69 / 414.600 for a line the first read as
+				# 79 / 416.6, and the row only said "invoice_no,amount".
+				if normalize.plausible_same_line(s, values):
+					second_values = {f: values.get(f) for f in normalize.FIELDS}
 			mismatch_by_line[s["ref"]] = mismatch
-		new_rows.append({"key": (s.get("ref") or "", o.get("ref") or ""), "it": it, "mismatch": mismatch})
+		new_rows.append(
+			{
+				"key": (s.get("ref") or "", o.get("ref") or ""),
+				"it": it,
+				"mismatch": mismatch,
+				"second": second_values,
+				"exclusion": exclusions.get(s.get("ref") or o.get("ref"))
+				if it["result"] == match.EXCLUDED
+				else None,
+			}
+		)
 
 	# Rows whose (supplier line, our line) pair is unchanged are updated in place;
 	# only new pairs are added and vanished ones removed (see rowsync.plan_items).
@@ -98,7 +122,7 @@ def run_matching(user, name, rec=None):
 	rows, changed = [], bool(removed)
 	for name, row in plan:
 		prev = existing.get(name)
-		values = _item_values(row["it"], row["mismatch"], prev)
+		values = _item_values(row["it"], row["mismatch"], prev, row["second"], row["exclusion"])
 		if prev:
 			if rowsync.field_changes(prev.as_dict(), values, {f: item_types[f] for f in values}):
 				prev.update(values)
@@ -143,6 +167,9 @@ def run_matching(user, name, rec=None):
 		"suggested_count": counts.get(match.SUGGESTED, 0),
 		"only_supplier_count": counts.get(match.ONLY_S, 0),
 		"only_ours_count": counts.get(match.ONLY_O, 0),
+		"excluded_count": counts.get(match.EXCLUDED, 0),
+		"excluded_supplier_amount": float(res["excluded_supplier"]),
+		"excluded_our_amount": float(res["excluded_ours"]),
 		"pending_review_count": pending,
 		"gap_is_final": 1 if pending == 0 else 0,
 		"check_status": s_st.check_status or "None",
@@ -161,6 +188,7 @@ def run_matching(user, name, rec=None):
 	header_types = {f: rec.meta.get_field(f).fieldtype for f in header}
 	if rowsync.field_changes(rec.as_dict(), header, header_types):
 		changed = True
+	rec.flags.kashef_changed = changed
 	if not changed and not pending_edit and rec.last_run_on:
 		# Nothing changed: no save, no new version in the activity log.
 		return rec
@@ -170,13 +198,35 @@ def run_matching(user, name, rec=None):
 	return rec
 
 
-def _item_values(it, mismatch, prev):
+def _exclusions(rec):
+	return json.loads(rec.excluded_lines or "[]")
+
+
+def _item_values(it, mismatch, prev, second=None, exclusion=None):
 	s, o = it["s"] or {}, it["o"] or {}
 	same_inputs = bool(prev) and prev.input_fingerprint == it["fingerprint"]
 	needs_review, decision = rowsync.review_state(
 		it["needs_review"], prev.review_decision if prev else None, same_inputs
 	)
 	kept = same_inputs and decision in DECIDED
+	if exclusion:
+		decision_fields = {
+			"needs_review": 0,
+			"review_decision": EXCLUDED,
+			"reviewed_by": exclusion.get("by"),
+			"reviewed_on": exclusion.get("on"),
+			"decision_detail": exclusion.get("detail"),
+			"review_comment": exclusion.get("reason"),
+		}
+	else:
+		decision_fields = {
+			"needs_review": needs_review,
+			"review_decision": decision,
+			"reviewed_by": prev.reviewed_by if kept else None,
+			"reviewed_on": prev.reviewed_on if kept else None,
+			"decision_detail": prev.decision_detail if kept else None,
+			"review_comment": prev.review_comment if kept else None,
+		}
 	return {
 		"result": it["result"],
 		"invoice_no": s.get("invoice_no") or o.get("invoice_no"),
@@ -195,11 +245,9 @@ def _item_values(it, mismatch, prev):
 		"diff_flags": ",".join(it["flags"]),
 		"reason_code": ",".join(dict.fromkeys(it["reasons"])),
 		"match_pass": it["pass"],
-		"needs_review": needs_review,
-		"review_decision": decision,
-		"reviewed_by": prev.reviewed_by if kept else None,
-		"reviewed_on": prev.reviewed_on if kept else None,
+		**decision_fields,
 		"second_read_mismatch": ",".join(mismatch),
+		"second_read_values": json.dumps(second, default=str) if second else None,
 		"unit_label": s.get("unit_label"),
 		"supplier_line_ref": s.get("ref"),
 		"our_line_ref": o.get("ref"),
@@ -299,13 +347,16 @@ def _open_rec(user, name):
 	return rec
 
 
-def decide(user, name, item_name, decision):
+def decide(user, name, item_name, decision, comment=None):
 	if decision not in DECIDED:
 		frappe.throw(_("Decision must be Confirmed or Rejected"))
 	rec = _open_rec(user, name)
 	it = _item(rec, item_name)
 	if it.review_decision == "Not Required":
 		frappe.throw(_("This row was matched exactly and needs no review"))
+	if it.review_decision != "Pending":
+		# A second click (the form looked frozen on poc) must not re-stamp it.
+		frappe.throw(_("This row was already decided: {0}").format(_(it.review_decision)))
 	if decision == "Rejected":
 		if not (it.supplier_line_ref and it.our_line_ref):
 			frappe.throw(_("Only a paired row can be rejected; confirm a one-sided row instead"))
@@ -317,8 +368,99 @@ def decide(user, name, item_name, decision):
 		it.needs_review = 0
 		it.reviewed_by = user
 		it.reviewed_on = now_datetime()
+		it.decision_detail = confirm_detail(it, rec.currency)
+		it.review_comment = (comment or "").strip() or None
 	# A decided row keeps its decision on the re-run only if the stored row says
 	# so; with the in-memory rec the change is saved once, with the re-run.
+	return run_matching(user, name, rec=rec)
+
+
+def _money(value, currency):
+	# The currency's own precision (JOD = 3), as in the form and the chat summary.
+	# fmt_money follows the site's number format (2 decimals on poc).
+	from kashef_reconciliation.services import chat_text
+	from kashef_reconciliation.services.summary import _precision
+
+	return chat_text.money(value or 0, _precision(currency), currency)
+
+
+def _line_text(invoice_no, date, amount, currency):
+	return " · ".join([invoice_no or "—", formatdate(date) if date else "—", _money(amount, currency)])
+
+
+def confirm_detail(it, currency):
+	"""What a Confirm means for this row, in words, fixed at the time of the
+	decision. On poc a reviewer confirmed rows with differences and could not
+	tell afterwards what had been accepted."""
+	s = _line_text(it.s_invoice_no, it.s_date, it.s_amount, currency) if it.supplier_line_ref else None
+	o = _line_text(it.o_invoice_no, it.o_date, it.o_amount, currency) if it.our_line_ref else None
+	if s and o:
+		parts = [_("Confirmed as the same invoice. Supplier: {0}. Our books: {1}.").format(s, o)]
+		if it.amount_diff:
+			parts.append(
+				_("The amount difference of {0} is accepted and stays in the gap.").format(
+					_money(it.amount_diff, currency)
+				)
+			)
+		if it.date_diff_days:
+			parts.append(_("The date difference of {0} days is accepted.").format(abs(it.date_diff_days)))
+		if it.s_invoice_no != it.o_invoice_no:
+			parts.append(
+				_("The invoice numbers differ: {0} and {1}. They are accepted as the same invoice.").format(
+					it.s_invoice_no or "—", it.o_invoice_no or "—"
+				)
+			)
+		return " ".join(parts)
+	if s:
+		return _(
+			"Confirmed: {0} is on the supplier statement and not in our books. It stays in the gap as an open item."
+		).format(s)
+	return _(
+		"Confirmed: {0} is in our books and not on the supplier statement. It stays in the gap as an open item."
+	).format(o)
+
+
+def exclude(user, name, item_name, sides=None, reason=None):
+	"""Take a line out of the reconciliation (an opening balance, another
+	period's invoice, a line that isn't an invoice). Recorded on this
+	reconciliation, not on the statement, so the same statement stays whole
+	elsewhere. Reversible with include()."""
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Give a reason for excluding this line"))
+	rec = _open_rec(user, name)
+	it = _item(rec, item_name)
+	if it.review_decision == EXCLUDED:
+		frappe.throw(_("This row is already excluded"))
+	if isinstance(sides, str):
+		sides = json.loads(sides) if sides.startswith("[") else [sides]
+	available = {"supplier": it.supplier_line_ref, "ours": it.our_line_ref}
+	sides = [x for x in (sides or available) if available.get(x)]
+	if not sides:
+		frappe.throw(_("Choose the side to exclude"))
+	log = _exclusions(rec)
+	on = str(now_datetime())
+	for side in sides:
+		if side == "supplier":
+			text = _line_text(it.s_invoice_no, it.s_date, it.s_amount, rec.currency)
+			detail = _("Excluded from the reconciliation: supplier statement line {0}.").format(text)
+		else:
+			text = _line_text(it.o_invoice_no, it.o_date, it.o_amount, rec.currency)
+			detail = _("Excluded from the reconciliation: our books line {0}.").format(text)
+		log.append(
+			{"ref": available[side], "side": side, "by": user, "on": on, "reason": reason, "detail": detail}
+		)
+	rec.excluded_lines = json.dumps(log, ensure_ascii=False)
+	return run_matching(user, name, rec=rec)
+
+
+def include(user, name, item_name):
+	rec = _open_rec(user, name)
+	it = _item(rec, item_name)
+	if it.review_decision != EXCLUDED:
+		frappe.throw(_("This row is not excluded"))
+	refs = {it.supplier_line_ref, it.our_line_ref} - {None, ""}
+	rec.excluded_lines = json.dumps([e for e in _exclusions(rec) if e["ref"] not in refs], ensure_ascii=False)
 	return run_matching(user, name, rec=rec)
 
 

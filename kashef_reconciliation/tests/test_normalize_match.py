@@ -200,6 +200,82 @@ class TestMatchGroundTruth(unittest.TestCase):
 		self.assertEqual([it["fingerprint"] for it in a["items"]], [it["fingerprint"] for it in b["items"]])
 
 
+class TestDuplicatesAndExclusions(unittest.TestCase):
+	def misread_69_as_79(self):
+		"""The poc reading: row 21 (69 · 414.60) read as 79 · 416.6, so "79"
+		appears twice on the supplier side."""
+		gt = ground_truth()
+		row = next(l for l in gt if l["invoice_no"] == "69")
+		row["invoice_no"], row["amount"] = "79", Decimal("416.600")
+		return gt, row["ref"]
+
+	def test_repeated_number_still_pairs_the_exact_row(self):
+		o, _ = our_lines()
+		gt, misread = self.misread_69_as_79()
+		res = match.reconcile(gt, o)
+		by_ref = {(it["s"] or {}).get("ref"): it for it in res["items"] if it["s"]}
+		real = next(l["ref"] for l in gt if l["invoice_no"] == "79" and l["ref"] != misread)
+		self.assertEqual(by_ref[real]["result"], match.MATCHED)
+		self.assertFalse(by_ref[real]["needs_review"])
+		self.assertNotIn("duplicate", by_ref[real]["reasons"])
+		self.assertEqual(by_ref[misread]["result"], match.ONLY_S)
+		self.assertIn("duplicate", by_ref[misread]["reasons"])
+		self.assertTrue(by_ref[misread]["needs_review"])
+
+	def test_exclusion_leaves_totals_and_is_reported(self):
+		o, _ = our_lines()
+		gt = ground_truth()
+		ref9 = next(l["ref"] for l in gt if l["invoice_no"] == "9")
+		base = match.reconcile(gt, o)
+		res = match.reconcile(gt, o, excluded={ref9})
+		amount9 = next(l["amount"] for l in gt if l["ref"] == ref9)
+		self.assertEqual(res["supplier_total"], base["supplier_total"] - amount9)
+		self.assertEqual(res["gap"], base["gap"] - amount9)
+		self.assertEqual(res["excluded_supplier"], amount9)
+		self.assertEqual(res["counts"][match.EXCLUDED], 1)
+		self.assertEqual(res["unexplained"], Decimal(0))
+		item = next(it for it in res["items"] if it["result"] == match.EXCLUDED)
+		self.assertEqual(item["s"]["ref"], ref9)
+		self.assertFalse(item["needs_review"])
+
+	def test_excluding_our_side_of_a_pair_frees_the_supplier_line(self):
+		o, _ = our_lines()
+		gt = ground_truth()
+		o104 = next(l["ref"] for l in o if l["invoice_no"] == "104")
+		res = match.reconcile(gt, o, excluded={o104})
+		s104 = next(it for it in res["items"] if (it["s"] or {}).get("invoice_no") == "104")
+		self.assertEqual(s104["result"], match.ONLY_S)
+		self.assertEqual(res["excluded_ours"], next(l["amount"] for l in o if l["ref"] == o104))
+
+
+class TestSecondReadingShown(unittest.TestCase):
+	def test_only_plausible_pairs(self):
+		first = {"invoice_no": "79", "doc_date": date(2026, 1, 19), "amount": Decimal("416.600")}
+		# The poc misread: the second reader had it right.
+		self.assertTrue(
+			normalize.plausible_same_line(
+				first, {"invoice_no": "69", "doc_date": "2023-01-19", "amount": "414.600"}
+			)
+		)
+		# Row-order misalignments seen on poc: never shown.
+		nine = {"invoice_no": "9", "doc_date": date(2025, 9, 6), "amount": Decimal("141.100")}
+		self.assertFalse(
+			normalize.plausible_same_line(
+				nine, {"invoice_no": "40", "doc_date": "2025-06-10", "amount": "140.100"}
+			)
+		)
+		self.assertFalse(
+			normalize.plausible_same_line(
+				{"invoice_no": "105", "doc_date": date(2026, 3, 31), "amount": Decimal("50")},
+				{"invoice_no": "121", "doc_date": "2023-04-17", "amount": "130.000"},
+			)
+		)
+		self.assertTrue(
+			normalize.plausible_same_line(first, {"invoice_no": "79", "doc_date": None, "amount": None})
+		)
+		self.assertFalse(normalize.plausible_same_line(first, None))
+
+
 class TestZeroSilentErrors(unittest.TestCase):
 	"""Phase 0 acceptance criterion: no misread row is ever auto-accepted."""
 
@@ -480,7 +556,7 @@ class TestChatText(unittest.TestCase):
 		self.assertIn("قبل المراجعة", md)
 		self.assertIn("أسطر تحتاج انتباه", md)
 		self.assertIn(
-			"| 142 | مطابقة مقترحة | 50.000 JOD | 50.000 JOD | التاريخ · مبلغ وتاريخ فقط · السنة فقط | بانتظار المراجعة |",
+			"| 142 | مطابقة مقترحة | 50.000 JOD | 50.000 JOD | التاريخ مختلف · مقترنة بالمبلغ والتاريخ فقط · السنة فقط مختلفة | بانتظار المراجعة |",
 			md,
 		)
 		self.assertIn("| 110 | في كشف المورد فقط | 176.000 JOD | — | — | بانتظار المراجعة |", md)
@@ -492,6 +568,8 @@ class TestChatText(unittest.TestCase):
 		self.assertIn("Supplier total | 4,166.30 USD", md)
 		self.assertIn("Independent check | none", md)
 		self.assertIn("Rows needing attention", md)
+		self.assertIn("Date differs · Paired by amount and date only · Only the year differs", md)
+		self.assertNotIn("amount_and_date_only", md)
 		self.assertNotIn("None", md)
 
 	def test_open_list(self):

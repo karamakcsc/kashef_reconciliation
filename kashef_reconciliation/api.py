@@ -25,8 +25,13 @@ def renormalize_statement(statement):
 
 @frappe.whitelist()
 def run_reconciliation(reconciliation):
-	review.run_matching(frappe.session.user, reconciliation)
-	return summary.get_summary(frappe.session.user, reconciliation)
+	rec = review.run_matching(frappe.session.user, reconciliation)
+	out = summary.get_summary(frappe.session.user, reconciliation)
+	# The form says what happened: on poc a re-run that changed nothing looked
+	# like the button did nothing at all.
+	out["changed"] = bool(rec.flags.kashef_changed)
+	out["not_ready"] = bool(rec.flags.kashef_not_ready)
+	return out
 
 
 @frappe.whitelist(methods=["POST"])
@@ -44,8 +49,20 @@ def correct_item(reconciliation, item, side="supplier", invoice_no=None, doc_dat
 
 
 @frappe.whitelist(methods=["POST"])
-def decide_item(reconciliation, item, decision):
-	review.decide(frappe.session.user, reconciliation, item, decision)
+def decide_item(reconciliation, item, decision, comment=None):
+	review.decide(frappe.session.user, reconciliation, item, decision, comment=comment)
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def exclude_item(reconciliation, item, reason, sides=None):
+	review.exclude(frappe.session.user, reconciliation, item, sides=sides, reason=reason)
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def include_item(reconciliation, item):
+	review.include(frappe.session.user, reconciliation, item)
 	return {"ok": True}
 
 

@@ -102,6 +102,7 @@ def get_summary(user, name):
 			"only_on_supplier_statement": rec.only_supplier_count,
 			"only_in_our_books": rec.only_ours_count,
 			"pending_review": rec.pending_review_count,
+			"excluded": rec.excluded_count,
 		},
 		"totals": {"supplier": _num(rec.supplier_total), "ours": _num(rec.our_total), "gap": _num(rec.gap)},
 		"gap_is_final": bool(rec.gap_is_final),

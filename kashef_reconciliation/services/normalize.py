@@ -316,6 +316,40 @@ def second_read_values(primary, second):
 	return out
 
 
+def plausible_same_line(a, b):
+	"""Whether two readings aligned by row order are really the same row, so the
+	second one's values can be shown to a reviewer. align() pairs rows by
+	position, and on poc the whole-page second reader skipped rows: invoice 9
+	was paired with the second reader's "40" and 105 with "121". The misread it
+	should help with (79 · 416.6 for 69 · 414.60) agrees on day+month and
+	nearly on the amount. Same invoice no., or two of: invoice no., amount
+	within 1%, day and month."""
+	if not b:
+		return False
+	same_invoice = bool(a.get("invoice_no")) and a.get("invoice_no") == b.get("invoice_no")
+	if same_invoice:
+		return True
+	x, y = a.get("amount"), b.get("amount")
+	try:
+		x, y = Decimal(str(x)), Decimal(str(y))
+		close_amount = x != 0 and abs(x - y) <= abs(x) / 100
+	except (InvalidOperation, TypeError, ValueError):
+		close_amount = False
+	da, db = a.get("doc_date"), b.get("doc_date")
+	da, db = (_as_date(da), _as_date(db))
+	same_day_month = bool(da and db and (da.day, da.month) == (db.day, db.month))
+	return close_amount + same_day_month >= 2
+
+
+def _as_date(value):
+	if value is None or isinstance(value, date):
+		return value
+	try:
+		return date.fromisoformat(str(value)[:10])
+	except ValueError:
+		return None
+
+
 # ---------------------------------------------------------------- checks
 
 

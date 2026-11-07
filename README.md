@@ -96,12 +96,23 @@ gets **no side**, and nothing is read until a person chooses one.
 - **Automatic acceptance.** Only a supplier row that matches our books on
   invoice no + date + amount, and fails no check, is accepted automatically.
   Every other row is **Pending**.
-- **Grid.** Read-only. Click a row to act on it:
+- **Grid.** Read-only. Reasons are shown in words, in the user's language.
+  Click a row to see why it needs attention, what the second reader read (when
+  it plausibly read the same line), and any earlier decision. Then act on it:
   - **Correct:** the normalized value changes; the value read from the file is
-    kept.
-  - **Confirm** a real difference.
+    kept. "Use second reading" fills in the second reader's invoice no. and
+    amount.
+  - **Confirm:** a dialog states exactly what is accepted (each side's values,
+    the differences, or "stays in the gap as an open item"). An optional
+    comment can be added. That statement stays on the row, with who and when.
   - **Reject Pair:** a wrong pairing.
+  - **Exclude:** leave a line out of this reconciliation, for example an
+    opening balance or another period. It's on either side, a reason is
+    required, and it's out of both totals and the gap. **Include Again**
+    undoes it.
   - **View Source Page.**
+- **Run Reconciliation** always reports its outcome: updated, nothing changed,
+  or the statements aren't ready.
 - **Fix Year** corrects, as recorded corrections, rows where a year like ٢٠٢٦
   was read as 2023.
 - **Gap and Submit.** While any row is pending, the gap is shown as **before

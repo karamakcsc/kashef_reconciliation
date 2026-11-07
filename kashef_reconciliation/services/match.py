@@ -31,6 +31,7 @@ DIFF = "Matched with Differences"
 SUGGESTED = "Suggested Match"
 ONLY_S = "Only on Supplier Statement"
 ONLY_O = "Only in Our Books"
+EXCLUDED = "Excluded"
 
 
 def parse_confusables(text):
@@ -120,16 +121,47 @@ def fingerprint(s, o):
 	return hashlib.sha1(json.dumps(key).encode()).hexdigest()[:16]
 
 
-def reconcile(S, O, cfg=None, rejected_pairs=(), period=None):
+def reconcile(S, O, cfg=None, rejected_pairs=(), period=None, excluded=()):
 	"""S, O: lists of line dicts with ref, invoice_no, doc_date, amount, and
 	optionally struck, check_flags (list), row_type.
 	rejected_pairs: iterable of (s_ref, o_ref) a reviewer said are NOT the same line.
-	period: (from, to) to scope supplier-only lines; None = derive from O."""
+	period: (from, to) to scope supplier-only lines; None = derive from O.
+	excluded: line refs a reviewer excluded (an opening balance, another
+	period's invoice...). They take no part in matching or in the totals, and
+	come back as EXCLUDED items so the decision stays visible and reversible."""
 	cfg = {**DEFAULT_CFG, **(cfg or {})}
 	rejected = {tuple(p) for p in rejected_pairs}
+	excluded = set(excluded or ())
 	S = [l for l in S if not l.get("struck")]
 	O = list(O)
 	items, used_s, used_o = [], set(), set()
+	excluded_items = [
+		{
+			"result": EXCLUDED,
+			"flags": [],
+			"reasons": [],
+			"pass": None,
+			"s": l,
+			"o": None,
+			"needs_review": False,
+		}
+		for l in S
+		if l.get("ref") in excluded
+	] + [
+		{
+			"result": EXCLUDED,
+			"flags": [],
+			"reasons": [],
+			"pass": None,
+			"s": None,
+			"o": l,
+			"needs_review": False,
+		}
+		for l in O
+		if l.get("ref") in excluded
+	]
+	S = [l for l in S if l.get("ref") not in excluded]
+	O = [l for l in O if l.get("ref") not in excluded]
 
 	def dup_keys(lines):
 		seen, dups = set(), set()
@@ -158,13 +190,14 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None):
 		reasons = hints(s, o, cfg)
 		if suggested_reason:
 			reasons.insert(0, suggested_reason)
-		if s.get("invoice_no") in dup_s:
-			reasons.append("duplicate")
-		reasons += list(s.get("check_flags") or [])
 		if suggested_reason:
 			result = SUGGESTED
 		else:
 			result = MATCHED if not flags else DIFF
+		if s.get("invoice_no") in dup_s and result != MATCHED:
+			# On an exact three-field match the repeat is the OTHER row's problem.
+			reasons.append("duplicate")
+		reasons += list(s.get("check_flags") or [])
 		items.append(
 			{
 				"result": result,
@@ -190,6 +223,31 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None):
 			if allowed(i, j) and o.get("invoice_no") == s["invoice_no"] and o["invoice_no"] not in dup_o
 		]
 		if len(cands) == 1:
+			pair(i, cands[0], 1)
+
+	# Pass 1b: an invoice no. repeated on either side still pairs when exactly
+	# one row on each side agrees on invoice no + date + amount. On poc a misread
+	# (69 read as 79) repeated "79", and the real 79, identical to our books on
+	# all three fields, fell to a pass-3 suggestion.
+	def same_key_exact(a, b):
+		return (
+			a.get("invoice_no") == b.get("invoice_no")
+			and a.get("amount") is not None
+			and b.get("amount") is not None
+			and abs(a["amount"] - b["amount"]) <= cfg["amount_tol"]
+			and _days(a, b) <= cfg["date_tol_days"]
+		)
+
+	for i, s in enumerate(S):
+		if i in used_s or not s.get("invoice_no"):
+			continue
+		if s["invoice_no"] not in dup_s and not any(o.get("invoice_no") == s["invoice_no"] for o in O):
+			continue
+		cands = [j for j, o in enumerate(O) if allowed(i, j) and same_key_exact(s, o)]
+		if len(cands) != 1:
+			continue
+		back = [k for k, s2 in enumerate(S) if k not in used_s and same_key_exact(s2, O[cands[0]])]
+		if back == [i]:
 			pair(i, cands[0], 1)
 
 	# Pass 2: confusable/transposed key + amount within tolerance + date in window -> suggestion only.
@@ -278,6 +336,7 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None):
 				}
 			)
 
+	items += excluded_items
 	for it in items:
 		it["fingerprint"] = fingerprint(it["s"], it["o"])
 
@@ -286,6 +345,8 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None):
 
 	s_total = sum((amt(l) for l in S), Decimal(0))
 	o_total = sum((amt(l) for l in O), Decimal(0))
+	excluded_s = sum((amt(it["s"]) for it in excluded_items if it["s"]), Decimal(0))
+	excluded_o = sum((amt(it["o"]) for it in excluded_items if it["o"]), Decimal(0))
 	paired = sum((amt(it["s"]) - amt(it["o"]) for it in items if it["s"] and it["o"]), Decimal(0))
 	only_s = sum((amt(it["s"]) for it in items if it["result"] == ONLY_S), Decimal(0))
 	only_o = sum((amt(it["o"]) for it in items if it["result"] == ONLY_O), Decimal(0))
@@ -302,6 +363,8 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None):
 		"paired_differences": paired,
 		"only_supplier": only_s,
 		"only_ours": only_o,
+		"excluded_supplier": excluded_s,
+		"excluded_ours": excluded_o,
 		"unexplained": (s_total - o_total) - (paired + only_s - only_o),
 		"review_rows": sum(1 for it in items if it["needs_review"]),
 	}

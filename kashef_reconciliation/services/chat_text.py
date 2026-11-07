@@ -41,20 +41,8 @@ AR = {
 	"Value": "القيمة",
 	"Supplier Statement": "كشف مورد",
 	"Our Books": "دفاترنا",
-	# reasons and differences
-	"amount": "المبلغ",
-	"date": "التاريخ",
-	"outside_period": "خارج الفترة",
-	"digit_confusion": "التباس رقم",
-	"transposition": "تبديل خانتين",
-	"amount_separator_shift": "موضع الفاصلة",
-	"date_day_month_swap": "تبديل اليوم والشهر",
-	"year_only": "السنة فقط",
-	"year_implausible": "سنة غير معقولة",
-	"duplicate": "مكرر",
-	"amount_and_date_only": "مبلغ وتاريخ فقط",
-	"balance_break": "خلل في الرصيد",
-	"amount_missing": "مبلغ مفقود",
+	"Excluded": "مستبعد",
+	"Excluded lines": "أسطر مستبعدة",
 	# find_open
 	"Open reconciliations": "مطابقات مفتوحة",
 	"Read statements not linked yet": "كشوفات جاهزة غير مربوطة",
@@ -80,6 +68,7 @@ AR_STATUS = {
 	"Pending": "بانتظار المراجعة",
 	"Confirmed": "مؤكد",
 	"Rejected": "مرفوض",
+	"Excluded": "مستبعد",
 	"Not Required": "لا يلزم",
 	"OK": "سليم",
 	"Mismatch": "غير متطابق",
@@ -93,6 +82,36 @@ AR_STATUS = {
 	"Failed": "فشل",
 }
 EN_STATUS = {"None": "none"}
+
+
+# Reasons and differences, in words a reviewer understands. The codes stay in
+# the database; users never see them. On poc "amount_and_date_only" and
+# "duplicate" were shown as they are, and "duplicate" read as "the supplier
+# billed twice" when the repeat was a misread invoice number.
+# Shared with the Desk form (via get_reason_labels) so both say the same.
+REASONS = {
+	"amount": ("Amount differs", "المبلغ مختلف"),
+	"date": ("Date differs", "التاريخ مختلف"),
+	"outside_period": ("Outside our books' period", "خارج فترة دفاترنا"),
+	"digit_confusion": ("One digit differs, possibly misread", "رقم واحد مختلف، ربما خطأ قراءة"),
+	"transposition": ("Two digits swapped", "خانتان متبادلتان"),
+	"amount_separator_shift": ("Decimal point in another place", "الفاصلة العشرية في موضع آخر"),
+	"date_day_month_swap": ("Day and month swapped", "اليوم والشهر متبادلان"),
+	"year_only": ("Only the year differs", "السنة فقط مختلفة"),
+	"year_implausible": ("Year looks wrong", "السنة غير معقولة"),
+	"duplicate": (
+		"Invoice No. appears more than once on the statement, check the reading",
+		"رقم الفاتورة مكرر في الكشف، تحقق من القراءة",
+	),
+	"amount_and_date_only": ("Paired by amount and date only", "مقترنة بالمبلغ والتاريخ فقط"),
+	"balance_break": ("Running balance breaks here", "الرصيد الجاري لا يتسلسل هنا"),
+	"amount_missing": ("Amount not readable", "المبلغ غير مقروء"),
+}
+
+
+def reason_label(code, lang):
+	en, ar = REASONS.get(code, (code, code))
+	return ar if is_arabic(lang) else en
 
 
 def is_arabic(lang):
@@ -125,9 +144,9 @@ def money(value, precision, currency):
 
 
 def codes(text, lang):
-	"""'amount,transposition' -> translated, joined with ' · '."""
+	"""'amount,transposition' -> 'Amount differs · Two digits swapped'."""
 	parts = [p for p in (text or "").split(",") if p]
-	return " · ".join(t(p, lang) for p in parts) or DASH
+	return " · ".join(reason_label(p, lang) for p in parts) or DASH
 
 
 def summary_markdown(s, lang, precision, currency):
@@ -144,6 +163,7 @@ def summary_markdown(s, lang, precision, currency):
 		(t("Only on Supplier Statement", lang), c["only_on_supplier_statement"]),
 		(t("Only in Our Books", lang), c["only_in_our_books"]),
 		(t("Pending review", lang), c["pending_review"]),
+		*([(t("Excluded lines", lang), c["excluded"])] if c.get("excluded") else []),
 		(t("Independent check", lang), status(s["independent_check"] or "None", lang)),
 	]
 	out = [

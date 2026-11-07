@@ -99,7 +99,9 @@ Phase 0 accuracy, one handwritten page:
 ## Matching (`services/match.py`, pure Python)
 
 - **Passes.**
-  1. Exact normalized invoice number.
+  1. Exact normalized invoice number. If the number repeats on either side,
+     the row still pairs when exactly one row on each side agrees on invoice
+     no + date + amount (pass 1b, below).
   2. One confusable digit or two adjacent digits swapped, with the same amount
      and a date in the window. A suggestion.
   3. Amount + date only, unique both ways, same date tried first. A suggestion.
@@ -107,7 +109,9 @@ Phase 0 accuracy, one handwritten page:
   For a row whose year failed the check, passes 2–3 compare day and month only.
 - **Reasons:** digit_confusion, transposition, amount_separator_shift ("297,50"
   read as "2975,0"), date_day_month_swap, year_only, year_implausible,
-  outside_period, duplicate, balance_break, amount_missing.
+  outside_period, duplicate, balance_break, amount_missing. These are stored
+  codes. Users only see words: `chat_text.REASONS` in English and Arabic,
+  sent to the form through `onload`, so Desk and chat say the same.
 - **Review policy:** only an exact three-field match with no failed check is
   accepted automatically. On the 12 Phase 0 readings, no misread row was
   accepted (a unit test).
@@ -124,6 +128,63 @@ Expected result on the anonymized ground truth (a unit test):
 - six rows only on the supplier statement, two of them outside our books'
   period;
 - gap 1,187.15, or 2,448.05 when one ambiguous cell is read the other way.
+
+## Review usability (from the first real review on the POC site, 2026-11-05)
+
+A person reviewed a reconciliation in Desk and reported seven problems. What
+each one was, and what changed:
+
+1. **A misread (69 · 414.60 read as 79 · 416.6) looked like a duplicate
+   invoice.**
+   - The second reader had read it right (69 · 414.600), but the row only
+     listed which fields differed. The row form now shows the second reading's
+     values, and Correct has "Use second reading for invoice no. and amount".
+   - The values are shown only when `normalize.plausible_same_line` holds:
+     - the same invoice no.; or
+     - the amount within 1% **and** the same day and month.
+
+     The two readings are aligned by row order, and on the POC site the
+     whole-page second reader skipped rows, so invoice 9 was paired with its
+     "40" and 105 with "121". Showing those would mislead.
+   - "duplicate" now reads "Invoice No. appears more than once on the
+     statement, check the reading".
+   - **Pass 1b:** the real 79 (identical to our books on all three fields) had
+     dropped to a pass-3 suggestion because the misread repeated its number.
+     It now pairs when exactly one row on each side agrees on invoice no + date
+     + amount. That is still the policy's exact three-field match. The
+     zero-silent-errors test over the 12 Phase 0 readings still passes.
+2. **Confirm froze the page.**
+   - Frappe's row form puts a dark backdrop (`frappe.dom.freeze`) over the
+     page. After Confirm, the "Needs Review" filter hid the decided row with
+     its form still open, so `hide_form()` never ran and the backdrop stayed.
+     The version log shows the reviewer then clicked Confirm a second time.
+   - Every row action now closes the row form first and disables its buttons.
+     The grid never hides a row whose form is open.
+   - The server refuses a second decision on a decided row.
+3. **What a Confirm meant was unclear.**
+   - Confirm opens a dialog that states it: the values on each side and the
+     differences being accepted (or, for a one-sided row, that it stays in the
+     gap as an open item). It also has an optional comment.
+   - The server stores the same statement in `decision_detail`, with the
+     comment, user and time, and the row form shows it.
+4. **Reasons were codes** (`amount_and_date_only`). Now words, in English and
+   Arabic, everywhere: grid, row form, chat summary.
+5. **Run Reconciliation gave no feedback** when nothing changed (an identical
+   re-run saves nothing, by design). It now always says what happened:
+   - updated;
+   - nothing changed;
+   - or the statements aren't ready.
+
+   In each case it gives the pending count.
+6. **No way to leave a line out.**
+   - **Exclude** works on any row, for the supplier line, our line, or both.
+   - A reason is required. It is recorded on the reconciliation
+     (`excluded_lines`: who, when, why), not on the statement, which stays
+     whole for other reconciliations.
+   - Excluded lines take no part in matching, both totals or the gap, and the
+     summary shows their count and amounts.
+   - **Include Again** undoes it. Excluding one side of a pair frees the other
+     line for matching.
 
 ## Phase 1 evidence (POC site)
 
@@ -156,8 +217,8 @@ Expected result on the anonymized ground truth (a unit test):
 - **The agent sees computed numbers only:** counts, totals, statuses and
   sanitized invoice numbers, never party names, remarks or lines. A statement
   can't carry instructions to the agent.
-- **People act, not the agent.** Corrections, confirm/reject, Fix Year, Change
-  Side and Submit exist only as whitelisted endpoints and the standard Submit.
+- **People act, not the agent.** Corrections, confirm/reject, exclude/include,
+  Fix Year, Change Side and Submit exist only as whitelisted endpoints and the standard Submit.
   A plain save that changes computed fields or rows is rejected.
 - **One company, never silently.** Frappe fills an empty `company` from the
   stored default before any hook runs; on the POC site that default was a stale
