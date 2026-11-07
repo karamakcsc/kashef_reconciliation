@@ -31,6 +31,16 @@ def _num(value):
 
 
 def _lang():
+	"""Inside a chat turn, the chat's language (from the user's own words): on
+	poc the site language was English while the user wrote Arabic, and the
+	tables came back in English."""
+	turn = getattr(frappe.local, "kashef_chat_turn", None) or {}
+	if turn.get("session"):
+		from kashef_reconciliation.services import chat_link
+
+		lang = chat_link.chat_language(turn["session"], frappe.session.user)
+		if lang:
+			return lang
 	return getattr(frappe.local, "lang", None) or "en"
 
 

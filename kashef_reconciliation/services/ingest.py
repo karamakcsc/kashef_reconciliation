@@ -196,10 +196,60 @@ def start_reading(user, st, content, ext):
 # ---------------------------------------------------------------- spreadsheets
 
 
-LEDGER_NOT_SUPPORTED = (
-	"This file is a debit/credit ledger (مدين / دائن / رصيد). This version cannot read that layout yet, "
-	"so nothing was read from it."
+LEDGER_UNREADABLE = (
+	"This file is a debit/credit ledger (مدين / دائن / رصيد), but its debit, credit and date columns could not "
+	"be found, so nothing was read from it."
 )
+
+
+def _read_ledger(st, rows, header_index):
+	lines, info = normalize.ledger_lines(rows, header_index)
+	cols = info["columns"]
+	if not lines or not {"debit", "credit", "doc_date"} <= set(cols):
+		return _fail(st, LEDGER_UNREADABLE)
+	sections, breaks = normalize.ledger_sections(lines) if "balance" in cols else ([], [])
+	notes = []
+	written, total = info["total_row"], info["sum_lines"]
+	if written is None:
+		check = "None"
+		notes.append(_("No total row in the file"))
+	elif abs(written - total) <= Decimal("0.005"):
+		check = "OK"
+		notes.append(_("Total row {0} equals the sum of lines").format(written))
+	else:
+		check = "Mismatch"
+		covered = [k + 1 for k, sec in enumerate(sections) if abs(sec[2] - written) <= Decimal("0.005")]
+		notes.append(
+			_("Total row {0}, sum of lines {1}").format(written, total)
+			+ (
+				"; " + _("the total row covers section {0} only").format(", ".join(map(str, covered)))
+				if covered
+				else ""
+			)
+		)
+	if len(sections) > 1:
+		notes.append(
+			_("{0} running-balance sections: {1}").format(
+				len(sections),
+				"; ".join(
+					_("rows {0}-{1} = {2}").format(lines[a]["row_index"], lines[b]["row_index"], amount)
+					for a, b, amount in sections
+				),
+			)
+		)
+	if breaks:
+		check = "Mismatch"
+		notes.append(_("running balance breaks on {0} rows").format(len(breaks)))
+	elif sections:
+		notes.append(_("running balance consistent"))
+	if info["copies_skipped"]:
+		notes.append(_("{0} repeated rows (exact copies) skipped").format(info["copies_skipped"]))
+	st.format_profile = None
+	_store_lines(
+		st, lines, written_total=written, check=(check, "; ".join(notes)), balance_breaks=set(breaks)
+	)
+	st.error_message = None
+	_set_status(st, "Ready")
 
 
 def read_spreadsheet(user, st, content, ext):
@@ -212,8 +262,9 @@ def read_spreadsheet(user, st, content, ext):
 	if not fmt and st.format_profile:
 		fmt = frappe.get_doc("Kashef Statement Format", st.format_profile)
 	if not (fmt and fmt.status == "Approved") and normalize.is_debit_credit_ledger(headers):
-		# Say so at once instead of proposing a column map that can only be wrong.
-		return _fail(st, LEDGER_NOT_SUPPORTED)
+		# Read as it is, deterministically, instead of proposing a column map
+		# (the model's proposal for such a file on poc was wrong).
+		return _read_ledger(st, rows, header_index)
 	if not fmt:
 		fmt = _propose_format(headers, rows, header_index, signature)
 	st.format_profile = fmt.name
@@ -460,7 +511,13 @@ def _store_lines(st, lines, written_total=None, check=None, balance_breaks=(), s
 		if l.get("amount") is None:
 			# Float columns can't hold NULL; this flag is how "unreadable" survives.
 			flags.append("amount_missing")
-		if st.side == "Supplier Statement" and normalize.year_implausible(l.get("doc_date"), today, window):
+		# The year check is for handwriting (٢٠٢٦ read as 2023); a spreadsheet's
+		# dates are exact, and a ledger going back years is normal (poc).
+		if (
+			st.side == "Supplier Statement"
+			and st.source_type != "Spreadsheet"
+			and normalize.year_implausible(l.get("doc_date"), today, window)
+		):
 			flags.append("year_implausible")
 		if i in balance_breaks:
 			flags.append("balance_break")
@@ -658,7 +715,7 @@ def describe(st, reused=False, side_confidence=None, side_reasons=None):
 			"Nothing usable was read from this file. Tell the user the reason given in `error`, in their language, "
 			"and do not start a reconciliation with this statement or say a result will follow. Do not offer to "
 			"convert, re-map or retry this file yourself: you can't. The only way forward is a file in a supported "
-			"layout (a photo or PDF of the statement, or a spreadsheet with one amount column)."
+			"layout (a photo or PDF of the statement, or a spreadsheet)."
 		)
 	return out
 
@@ -696,8 +753,12 @@ def change_side(user, name, new_side, reason=None):
 	for line in st.lines:
 		# The year check applies to supplier statements only.
 		flags = [f for f in (line.check_flags or "").split(",") if f and f != "year_implausible"]
-		if new_side == "Supplier Statement" and normalize.year_implausible(
-			frappe.utils.getdate(line.doc_date) if line.doc_date else None, today, window
+		if (
+			new_side == "Supplier Statement"
+			and st.source_type != "Spreadsheet"
+			and normalize.year_implausible(
+				frappe.utils.getdate(line.doc_date) if line.doc_date else None, today, window
+			)
 		):
 			flags.append("year_implausible")
 		line.check_flags = ",".join(flags)

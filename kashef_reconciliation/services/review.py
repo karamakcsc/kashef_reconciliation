@@ -515,8 +515,12 @@ def _apply_correction(st, line, new, user):
 			line.set(field, value)
 		if field == "doc_date":
 			flags = [f for f in flags if f != "year_implausible"]
-			if st.side == "Supplier Statement" and normalize.year_implausible(
-				value, getdate(st.creation), settings.get().year_window_days or 730
+			if (
+				st.side == "Supplier Statement"
+				and st.source_type != "Spreadsheet"
+				and normalize.year_implausible(
+					value, getdate(st.creation), settings.get().year_window_days or 730
+				)
 			):
 				flags.append("year_implausible")
 	line.original_values = json.dumps(original)

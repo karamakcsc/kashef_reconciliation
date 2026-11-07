@@ -43,6 +43,7 @@ AR = {
 	"Our Books": "دفاترنا",
 	"Excluded": "مستبعد",
 	"Excluded lines": "أسطر مستبعدة",
+	"Payment": "دفعة",
 	# results posted back to the chat (chat_link)
 	"The reconciliation is ready. The files were read and matched:": "اكتملت المطابقة. تمت قراءة الملفات ومطابقتها:",
 	"Review the pending rows in the document; the gap is final only after review.": (
@@ -158,6 +159,13 @@ def codes(text, lang):
 	return " · ".join(reason_label(p, lang) for p in parts) or DASH
 
 
+def payment_label(row, lang):
+	"""A line with no usable number and a negative amount is a payment (a
+	ledger's credit column); say so instead of a bare dash."""
+	amount = row.get("supplier_amount") if row.get("supplier_amount") is not None else row.get("our_amount")
+	return t("Payment", lang) if amount is not None and amount < 0 else None
+
+
 def summary_markdown(s, lang, precision, currency):
 	"""s: get_summary's dict. Summary table + attention table, ready to paste."""
 	c, tot = s["counts"], s["totals"]
@@ -202,7 +210,7 @@ def summary_markdown(s, lang, precision, currency):
 				"| "
 				+ " | ".join(
 					[
-						cell(r.get("invoice_no")),
+						cell(r.get("invoice_no") or payment_label(r, lang)),
 						cell(t(r.get("result"), lang)),
 						money(r.get("supplier_amount"), precision, currency),
 						money(r.get("our_amount"), precision, currency),

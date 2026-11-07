@@ -148,8 +148,9 @@ gets **no side**, and nothing is read until a person chooses one.
 
 ## Known limits
 
-- No debit/credit/balance ledgers (مدين / دائن / رصيد), whether as images or as
-  spreadsheets. Don't approve a proposed format for one.
+- Debit/credit/balance ledgers (مدين / دائن / رصيد) are read from spreadsheets
+  (amount = debit − credit, copies skipped, sections checked), not from
+  photos yet.
 - No one-to-many matching (one payment against a clearing group of invoices).
 - "Our books from ERPNext" is modelled (`our_source = ERPNext`) but not built.
 - PDFs are read as images (up to 15 pages), even with a text layer. CSV and DOCX

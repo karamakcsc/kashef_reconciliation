@@ -276,14 +276,31 @@ class TestSecondReadingShown(unittest.TestCase):
 		self.assertFalse(normalize.plausible_same_line(first, None))
 
 
-class TestLedgerDetection(unittest.TestCase):
+LEDGER_HEADER = ["الرصيد", "دائن له", "مدين عليه", "", "تفاصيل", "", "التاريخ", "\ufee1"]
+
+
+def ledger_rows():
+	"""A made-up ledger shaped like the poc file: letterhead rows, two accounts
+	one after another (each with its own running balance), a payment, a pasted
+	copy of the second account, and a total row that covers the first only."""
+	rows = [[None, None, None, None, None, "اسم الحساب -: شركة مثال"], [None] * 8]
+	rows.append(LEDGER_HEADER)
+	rows += [
+		[-100, 0, 100, None, "١٠ف", None, "2025-01-05", 1],
+		[-150, 0, 50, None, "١١ف", None, "2025-02-05", 2],
+		[-30, 120, 0, None, "شك تحويل", None, "2025-02-10", 3],
+		[-55.5, 0, 25.5, None, "١٢ف", None, "2025-03-01", 4],
+		[-20, 0, 20, None, "٢٢٣ف", None, "2025-04-01", 5],
+		[-45, 0, 25, None, "٢٩٤ف", None, "2025-05-01", 6],
+	]
+	rows += [list(r) for r in rows[-2:]]  # the pasted copy
+	rows.append([None, 120, 175.5, None, ": إجمالي العمليات", None, None, None])
+	return rows
+
+
+class TestLedger(unittest.TestCase):
 	def test_debit_credit_ledger(self):
-		# The poc file's header row, Arabic presentation forms included.
-		self.assertTrue(
-			normalize.is_debit_credit_ledger(
-				["الرصيد", "دائن له", "مدين عليه", "", "تفاصيل", "", "التاريخ", "\ufee1"]
-			)
-		)
+		self.assertTrue(normalize.is_debit_credit_ledger(LEDGER_HEADER))
 		self.assertTrue(normalize.is_debit_credit_ledger(["Date", "Ref", "Debit", "Credit", "Balance"]))
 
 	def test_not_a_ledger(self):
@@ -292,6 +309,34 @@ class TestLedgerDetection(unittest.TestCase):
 		)
 		self.assertFalse(normalize.is_debit_credit_ledger(["رقم الفاتورة", "التاريخ", "المبلغ"]))
 		self.assertFalse(normalize.is_debit_credit_ledger(["مدين", "Amount"]))
+
+	def test_lines_as_they_are(self):
+		lines, info = normalize.ledger_lines(ledger_rows())
+		self.assertEqual(info["copies_skipped"], 2)
+		self.assertEqual(
+			[(l["invoice_no"], l["amount"]) for l in lines],
+			[
+				("10", Decimal("100.000")),
+				("11", Decimal("50.000")),
+				("شكتحويل", Decimal("-120.000")),
+				("12", Decimal("25.500")),
+				("223", Decimal("20.000")),
+				("294", Decimal("25.000")),
+			],
+		)
+		self.assertEqual(lines[0]["doc_date"], date(2025, 1, 5))
+		self.assertEqual(info["total_row"], Decimal("55.500"))
+		self.assertFalse(info["total_check"])
+
+	def test_sections_and_breaks(self):
+		lines, _ = normalize.ledger_lines(ledger_rows())
+		sections, breaks = normalize.ledger_sections(lines)
+		self.assertEqual(
+			[(a, b, x) for a, b, x in sections], [(0, 3, Decimal("55.500")), (4, 5, Decimal("45.000"))]
+		)
+		self.assertEqual(breaks, [])
+		lines[2]["balance"] = Decimal("-31")  # a misread balance is a real break
+		self.assertEqual(normalize.ledger_sections(lines)[1], [2, 3])
 
 
 class TestZeroSilentErrors(unittest.TestCase):

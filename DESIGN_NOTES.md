@@ -228,8 +228,8 @@ the chat, waited, and got nothing. Four causes, all fixed:
    تفاصيل / التاريخ), a layout this version can't read.
    - It got a proposed format mapping "details" to the invoice no. and the
      balance to a date, and the statement sat in Needs Format.
-   - Now `normalize.is_debit_credit_ledger` fails such a file at once with a
-     clear message, unless an approved format exists for it.
+   - Such a file is now recognised (`normalize.is_debit_credit_ledger`) and
+     read as it is. See "Debit/credit ledgers" below.
    - Uploading the same file again re-reads a Needs Format spreadsheet, which
      also picks up a format approved since.
 2. **The agent offered to approve the format, then promised the result "within
@@ -253,6 +253,44 @@ the chat, waited, and got nothing. Four causes, all fixed:
    - The guide now says: if a tool performs the requested action on the file,
      call it and don't reproduce the content.
    - The same three-turn conversation then took 24 s, 47 s.
+
+## Debit/credit ledgers (`normalize.ledger_lines`, 2026-11-08)
+
+The user asked to match the two files "as they are". A ledger with
+مدين / دائن / رصيد columns is read deterministically, without a format,
+model or approval. The columns are found by their header words:
+debit, credit, balance, date, and details as the invoice no.
+
+- **Every row with a debit or a credit is a line, and amount = debit − credit.**
+  Invoices come out positive and payments negative. That is the same
+  convention as our normalized SAP lines, so matching is unchanged.
+  - A payment has no usable number ("شك تحويل"). The chat calls it «دفعة»
+    (Payment) and still never shows the file's own text.
+- **Exact copies are skipped.** A row identical to an earlier one in
+  reference, date, debit, credit and balance can only be a copy in a running
+  ledger. In the POC file a whole section was pasted again across 16,384
+  columns (10 rows).
+- **Sections.** A running balance that restarts (the balance equals the row's
+  own amount) starts a new section; any other discontinuity is a break. The
+  POC file held three accounts one after another:
+  - 4,465.05;
+  - 256.32;
+  - 2,300.24.
+
+  Its written total (6,079.55 − 1,614.50) covers the first one only. The
+  check says exactly that: "Mismatch: the total row covers section 1 only",
+  with each section's sum and "running balance consistent".
+- **The year-plausibility check now applies to photos and PDFs only.** It
+  exists for handwriting (٢٠٢٦ read as 2023). On a spreadsheet ledger going
+  back to 2024 it flagged real dates and sent rows to review.
+- **The chat tables use the chat's language** (from the user's words), not
+  the site language.
+
+On the POC site, sample 3 against SOA 3 through the chat gave:
+- supplier 7,021.61 (59 lines) against ours 7,483.18 (48 lines);
+- gap −461.57 before review;
+- 20 matched, 10 with differences, 12 suggested, 17 only on the supplier's
+  side, 6 only in our books, 45 pending review.
 
 ## Phase 1 evidence (POC site)
 
@@ -295,7 +333,7 @@ the chat, waited, and got nothing. Four causes, all fixed:
 
 ## Known limits
 
-- No debit/credit/balance ledgers (detected and refused with a clear message), no one-to-many matching, and no ERPNext
+- Debit/credit ledgers are read as spreadsheets only (not from photos); no one-to-many matching, and no ERPNext
   source for our books (modelled, not built).
 - PDFs are read as images (up to 15 pages); CSV and DOCX statements aren't read.
 - Unattached page images aren't removed when a statement is deleted.

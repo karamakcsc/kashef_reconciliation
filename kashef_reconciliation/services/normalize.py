@@ -323,14 +323,150 @@ LEDGER_CREDIT = ("دائن", "credit")
 
 def is_debit_credit_ledger(headers):
 	"""A statement with separate debit and credit columns (مدين / دائن, usually
-	with a running balance). Not supported yet: on poc such a file (columns
-	الرصيد / دائن له / مدين عليه / تفاصيل / التاريخ) got a proposed format that
-	mapped "details" to the invoice no. and the balance to a date, and the
-	statement then waited for an approval that could only give a wrong result."""
+	with a running balance). Read by ledger_lines, without a format: on poc
+	such a file (الرصيد / دائن له / مدين عليه / تفاصيل / التاريخ) got a proposed
+	format that mapped "details" to the invoice no. and the balance to a date."""
 	cells = [unicodedata.normalize("NFKC", str(h or "")).strip().lower() for h in headers]
 	debit = {i for i, c in enumerate(cells) if any(w in c for w in LEDGER_DEBIT)}
 	credit = {i for i, c in enumerate(cells) if any(w in c for w in LEDGER_CREDIT)}
 	return bool(debit and credit and debit != credit)
+
+
+LEDGER_ROLES = {
+	"debit": ("مدين", "debit"),
+	"credit": ("دائن", "credit"),
+	"balance": ("رصيد", "balance"),
+	"doc_date": ("تاريخ", "date"),
+	"invoice_no": (
+		"تفاصيل",
+		"البيان",
+		"بيان",
+		"رقم",
+		"مستند",
+		"فاتورة",
+		"details",
+		"reference",
+		"ref",
+		"doc",
+	),
+}
+LEDGER_TOTAL_WORDS = ("اجمالي", "إجمالي", "مجموع", "total")
+
+
+def ledger_columns(headers):
+	"""{role: column index} for a debit/credit ledger, found by header words.
+	No model and no approval: these five headers mean the same in every such
+	ledger (on poc: الرصيد / دائن له / مدين عليه / تفاصيل / التاريخ)."""
+	cells = [unicodedata.normalize("NFKC", str(h or "")).strip().lower() for h in headers]
+	cols = {}
+	for role, words in LEDGER_ROLES.items():
+		for i, c in enumerate(cells):
+			if c and i not in cols.values() and any(w in c for w in words):
+				cols[role] = i
+				break
+	return cols
+
+
+def ledger_lines(rows, header_index=None):
+	"""Lines from a debit/credit ledger, as they are: every row with a debit or a
+	credit is a line, amount = debit - credit. Invoices (debit, owed by us) come
+	out positive and payments negative, the same convention as our normalized
+	SAP lines (vendor invoices negated). The written total row (no date, a
+	"total" label) is the check. Returns (lines, info) like sheet_lines, plus
+	the running balance on each line for running_balance_breaks."""
+	header_index = find_header_row(rows) if header_index is None else header_index
+	headers = [("" if h is None else str(h).strip()) for h in rows[header_index]]
+	cols = ledger_columns(headers)
+
+	def cell(row, role):
+		i = cols.get(role)
+		return row[i] if i is not None and i < len(row) else None
+
+	lines, total_row, seen, copies = [], None, set(), 0
+	for n, row in enumerate(rows[header_index + 1 :], header_index + 2):
+		debit, credit = parse_amount(cell(row, "debit")), parse_amount(cell(row, "credit"))
+		if debit is None and credit is None:
+			continue
+		ref, raw_date = cell(row, "invoice_no"), cell(row, "doc_date")
+		# In a running ledger two real rows can't share reference, date, debit,
+		# credit AND balance: such a row is a pasted copy (on poc a whole section
+		# was repeated below the data, across 16,384 columns).
+		key = (str(ref), str(raw_date), debit, credit, parse_amount(cell(row, "balance")))
+		if key in seen:
+			copies += 1
+			continue
+		seen.add(key)
+		label = unicodedata.normalize("NFKC", str(ref or "")).lower()
+		doc_date = parse_date(raw_date)
+		if doc_date is None and any(w in label for w in LEDGER_TOTAL_WORDS):
+			total_row = (debit or Decimal(0)) - (credit or Decimal(0))
+			continue
+		amount = (debit or Decimal(0)) - (credit or Decimal(0))
+		if amount == 0 and doc_date is None:
+			continue
+		lines.append(
+			{
+				"page": 1,
+				"unit_label": f"Row {n}",
+				"row_index": n,
+				"invoice_no_raw": "" if ref is None else str(ref),
+				"invoice_no": parse_invoice(ref),
+				"doc_date_raw": "" if raw_date is None else str(raw_date),
+				"doc_date": doc_date,
+				"amount_raw": f"{debit or 0} - {credit or 0}",
+				"amount": amount,
+				"balance": parse_amount(cell(row, "balance")),
+				"posting_date": None,
+				"external_doc_no": "",
+				"clearing_ref": "",
+				"cleared": False,
+				"description": "" if ref is None else str(ref),
+				"party_code": "",
+				"currency": "",
+				"uncertain_fields": [],
+				"struck": False,
+				"remarks": "",
+			}
+		)
+	total = sum((l["amount"] for l in lines), Decimal(0))
+	return lines, {
+		"total_row": total_row,
+		"sum_lines": total,
+		"total_check": None if total_row is None else abs(total_row - total) <= Decimal("0.005"),
+		"headers": headers,
+		"columns": cols,
+		"copies_skipped": copies,
+	}
+
+
+def ledger_sections(lines, tolerance=Decimal("0.005")):
+	"""Split a ledger into running-balance sections and find real breaks.
+	A row whose balance equals its own amount while it doesn't continue the
+	previous balance starts a new section (on poc one sheet held three
+	accounts one after another); any other discontinuity is a break.
+	Returns (sections, breaks): sections = [(first_index, last_index, sum)]."""
+	sections, breaks, start, prev = [], [], 0, None
+	for i, line in enumerate(lines):
+		bal, amt = line.get("balance"), line.get("amount")
+		if bal is None or amt is None:
+			continue
+		if prev is not None:
+			continues = abs(abs(bal - prev) - abs(amt)) <= tolerance
+			restarts = abs(abs(bal) - abs(amt)) <= tolerance
+			if not continues:
+				if restarts:
+					sections.append(start)
+					start = i
+				else:
+					breaks.append(i)
+		prev = bal
+	sections.append(start)
+	bounds = [*sections[1:], len(lines)]
+	return [
+		(a, b - 1, sum((l["amount"] for l in lines[a:b] if l.get("amount") is not None), Decimal(0)))
+		for a, b in zip(sections, bounds, strict=True)
+		if b > a
+	], breaks
 
 
 def plausible_same_line(a, b):
