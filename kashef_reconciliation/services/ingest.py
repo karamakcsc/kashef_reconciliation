@@ -268,12 +268,15 @@ def run_image_job(statement, user):
 		_fail(st, _("Reading failed. Check the reader settings and try again."))
 		frappe.db.commit()
 		_publish(user, st, "failed")
+		from kashef_reconciliation.services import chat_link
+
+		chat_link.post_statement_failed(user, statement)
 		return
 	frappe.db.commit()
 	_publish(user, st, "done")
 	from kashef_reconciliation.services import review
 
-	review.on_statement_ready(user, st.name)
+	review.on_statement_ready(user, st.name, background=True)
 	frappe.db.commit()
 
 

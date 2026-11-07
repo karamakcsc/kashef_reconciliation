@@ -28,6 +28,10 @@ evidence, are in [DESIGN_NOTES.md](DESIGN_NOTES.md).
   - `kashef_recon_start`
   - `kashef_recon_get_summary`
 
+  A photo is read in the background after the chat turn ends. When it
+  finishes, the summary and the document card are posted to the same chat
+  automatically, in the chat's language.
+
   The agent never sees statement lines or file text, and it can't correct,
   confirm or complete anything. In the Desk chat, the summary tables and the
   document card are inserted verbatim (kashef_chat display blocks), and the

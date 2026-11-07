@@ -186,6 +186,39 @@ each one was, and what changed:
    - **Include Again** undoes it. Excluding one side of a pair frees the other
      line for matching.
 
+## The result comes back to the chat (`services/chat_link.py`)
+
+A photo is read in a background job on the `long` queue, the same queue as
+the chat turn. On the POC bench one long worker serves every site, so the
+reading starts only after the turn that asked for it has ended. Before this,
+the chat said "reading in the background", and the result then showed only in
+Desk.
+
+- **The agent doesn't wait.** The tools tell it to call `kashef_recon_start`
+  right after ingesting both files, even while the photo is Queued or Reading.
+  `start` on a reconciliation that is still Processing returns no summary
+  table, and tells the agent to say the result will appear in this chat.
+- **The result is posted.** When a background read finishes,
+  `review.on_statement_ready(..., background=True)` re-runs matching. For a
+  reconciliation started from a chat that has just left Processing, it posts
+  the summary tables and the document card to that chat through kashef_chat's
+  `post_to_session`. That's the same text the tools produce, in the chat's
+  language (taken from the user's last message, not the site language), with
+  no model call.
+- **Other outcomes** are posted too:
+  - a failed reading posts its error;
+  - a statement read with no reconciliation yet posts "read: N lines, ask me
+    to reconcile".
+- **Inside a turn nothing is posted** (spreadsheets are read at once): the
+  agent reports there itself.
+
+Verified on the POC site (2026-11-08):
+1. A new chat with a fresh copy of the photo plus the SAP export.
+2. Turn 2 («نعم») created KRC-2026-00009 as Processing and said the result
+   would follow.
+3. 48 s after that turn ended, the Arabic summary and the card were in the
+   chat, and the realtime event reached the user.
+
 ## Phase 1 evidence (POC site)
 
 - **Desk flow.** Photo + SAP export. The web request returned in 0.67 s, and

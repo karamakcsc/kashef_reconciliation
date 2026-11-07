@@ -58,7 +58,7 @@ def open_document_tag(name):
 	return f'<open_document doctype="{RECON}" docname="{name}"/>'
 
 
-def get_summary(user, name):
+def get_summary(user, name, lang=None):
 	rec = permissions.get_doc(RECON, name, "read", user)
 	review_first = sorted(
 		(it for it in rec.items if it.result != "Matched"),
@@ -114,11 +114,22 @@ def get_summary(user, name):
 	currency = rec.currency or (
 		frappe.get_cached_value("Company", rec.company, "default_currency") if rec.company else None
 	)
-	markdown = chat_text.summary_markdown(out, _lang(), _precision(currency), currency)
+	markdown = chat_text.summary_markdown(out, lang or _lang(), _precision(currency), currency)
 	tail = (
 		("" if out["gap_is_final"] else "Say clearly that the gap is BEFORE REVIEW and not final. ")
 		+ "Corrections, accepting or rejecting rows and completing the reconciliation are done by the user in the document, not by you."
 	)
+	if rec.status in ("Awaiting Files", "Processing"):
+		# A photo is still being read in the background; it can't finish during
+		# this turn (same job queue). The result is posted to the chat later
+		# (chat_link.post_reconciliation_ready).
+		out["reply_instructions"] = (
+			"The reconciliation was created, but a file is still being read in the background, so there is no "
+			"result yet. Tell the user briefly that the result will appear in this chat automatically when reading "
+			"finishes (usually within a few minutes), and add open_document_tag exactly as given. Do not show a "
+			"summary table, do not call any tool to wait or check, and do not ask the user to ask again."
+		)
+		return out
 	if _display_blocks_on():
 		# The chat inserts these exact tables and the document card itself.
 		block_id = f"recon-summary-{rec.name}"

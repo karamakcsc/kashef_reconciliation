@@ -52,8 +52,9 @@ class IngestFileTool(_KashefReconTool):
 			"Use it when the user wants to reconcile/compare a supplier's statement (كشف حساب المورد) with our books "
 			"(e.g. an SAP vendor line-item export). Pass the file_url from the attachment line exactly. One call per file. "
 			"Photos and scanned PDFs are read in the background (status Queued/Reading); spreadsheets are read at once. "
-			"Returns status and counts only, never the lines. After both sides are read, call kashef_recon_find_open "
-			"or kashef_recon_start. If needs_company is true, nothing was created: ask the user which company (candidates are listed) and call "
+			"Returns status and counts only, never the lines. Once both files are ingested, call "
+			"kashef_recon_start right away (or kashef_recon_find_open first) even if a photo is still Queued/Reading: "
+			"matching runs when reading finishes and the result is posted to this chat automatically. If needs_company is true, nothing was created: ask the user which company (candidates are listed) and call "
 			"again with company. If needs_side is true (an unknown spreadsheet layout), NOTHING was read: ask the user "
 			"whether it is the supplier's statement or our books, then call this tool again with the same file_url and side."
 		)

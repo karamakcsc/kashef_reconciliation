@@ -43,6 +43,15 @@ AR = {
 	"Our Books": "دفاترنا",
 	"Excluded": "مستبعد",
 	"Excluded lines": "أسطر مستبعدة",
+	# results posted back to the chat (chat_link)
+	"The reconciliation is ready. The files were read and matched:": "اكتملت المطابقة. تمت قراءة الملفات ومطابقتها:",
+	"Review the pending rows in the document; the gap is final only after review.": (
+		"راجع الأسطر المعلّقة في المستند؛ الفرق لا يصبح نهائيًا إلا بعد المراجعة."
+	),
+	"Reading {0} failed: {1}": "فشلت قراءة {0}: {1}",
+	"{0} was read: {1} lines. Ask me to reconcile it with the other statement.": (
+		"تمت قراءة {0}: عدد الأسطر {1}. اطلب مني مطابقته مع الكشف الآخر."
+	),
 	# find_open
 	"Open reconciliations": "مطابقات مفتوحة",
 	"Read statements not linked yet": "كشوفات جاهزة غير مربوطة",

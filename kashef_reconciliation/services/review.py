@@ -269,9 +269,11 @@ def _save(rec):
 	rec.save(ignore_permissions=True)
 
 
-def on_statement_ready(user, statement):
+def on_statement_ready(user, statement, background=False):
 	"""After a statement finishes reading: re-run every draft reconciliation the
-	user can write that uses it."""
+	user can write that uses it. From a background read (a photo), the result is
+	also posted to the chat that started it; within a chat turn the agent reports
+	it itself."""
 	names = frappe.get_list(
 		RECON,
 		filters={"docstatus": 0},
@@ -279,10 +281,18 @@ def on_statement_ready(user, statement):
 		pluck="name",
 		user=user,
 	)
+	from kashef_reconciliation.services import chat_link
+
 	for name in names:
 		if permissions.can(RECON, "write", user, doc=name):
+			previous = frappe.db.get_value(RECON, name, "status")
 			rec = run_matching(user, name)
 			_publish(user, rec)
+			if background:
+				frappe.db.commit()
+				chat_link.post_reconciliation_ready(user, name, previous)
+	if background and not names:
+		chat_link.post_statement_read(user, statement)
 
 
 def _publish(user, rec):
