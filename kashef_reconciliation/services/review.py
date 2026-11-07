@@ -283,6 +283,10 @@ def on_statement_ready(user, statement, background=False):
 	)
 	from kashef_reconciliation.services import chat_link
 
+	# Post to the chat unless this runs inside a chat turn (the agent reports
+	# there itself): a background read, or a person reading the file again in
+	# Desk after approving its format or choosing its side.
+	background = background or not getattr(frappe.local, "kashef_chat_turn", None)
 	for name in names:
 		if permissions.can(RECON, "write", user, doc=name):
 			previous = frappe.db.get_value(RECON, name, "status")
@@ -333,6 +337,15 @@ def read_files(user, name):
 		)
 		if not info.get("statement"):
 			frappe.throw(_("Company {0} could not be used").format(rec.company))
+		if info.get("side") not in (side, "unknown"):
+			# A known layout keeps its side (side.resolve): never link our books as
+			# the supplier's statement or the other way round.
+			frappe.throw(
+				_(
+					"This file is {0} (its layout says so), not {1}. Attach it in the other file field."
+				).format(_(info.get("side")), _(side)),
+				title=_("Wrong file field"),
+			)
 		rec.set(link, info["statement"])
 		out[side] = info
 	_save(rec)

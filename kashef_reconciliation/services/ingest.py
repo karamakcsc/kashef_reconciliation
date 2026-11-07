@@ -72,7 +72,12 @@ def ingest_file(
 			st.flags.kashef_service = True
 			st.save(ignore_permissions=True)
 			start_reading(user, st, content, ext)
-		elif st.extraction_status == "Failed" and writable:
+		elif writable and (
+			st.extraction_status == "Failed"
+			or (st.extraction_status == "Needs Format" and st.source_type == "Spreadsheet")
+		):
+			# Uploading it again tries again: the format may have been approved
+			# since, or (a debit/credit ledger) is now recognised as unsupported.
 			start_reading(user, st, content, ext)
 		return describe(
 			st, reused=True, side_confidence=side_confidence if side else "unknown", side_reasons=side_reasons
@@ -191,6 +196,12 @@ def start_reading(user, st, content, ext):
 # ---------------------------------------------------------------- spreadsheets
 
 
+LEDGER_NOT_SUPPORTED = (
+	"This file is a debit/credit ledger (مدين / دائن / رصيد). This version cannot read that layout yet, "
+	"so nothing was read from it."
+)
+
+
 def read_spreadsheet(user, st, content, ext):
 	rows = extract.sheet_rows(content, ext)
 	if not rows:
@@ -200,6 +211,9 @@ def read_spreadsheet(user, st, content, ext):
 	signature, fmt = extract.find_format(headers)
 	if not fmt and st.format_profile:
 		fmt = frappe.get_doc("Kashef Statement Format", st.format_profile)
+	if not (fmt and fmt.status == "Approved") and normalize.is_debit_credit_ledger(headers):
+		# Say so at once instead of proposing a column map that can only be wrong.
+		return _fail(st, LEDGER_NOT_SUPPORTED)
 	if not fmt:
 		fmt = _propose_format(headers, rows, header_index, signature)
 	st.format_profile = fmt.name
@@ -628,6 +642,23 @@ def describe(st, reused=False, side_confidence=None, side_reasons=None):
 		out["reply_instructions"] = (
 			"The side of this file is unknown and nothing was read. Ask the user whether it is the SUPPLIER'S "
 			"statement or OUR books, then call kashef_recon_ingest_file again with the same file_url and side."
+		)
+	elif st.extraction_status == "Needs Format":
+		# On poc the agent asked "shall I approve the format?" and then promised
+		# a result "automatically within minutes"; neither was possible.
+		out["reply_instructions"] = (
+			"Nothing was read from this file: its spreadsheet layout is new. Only an Accounts Manager can check "
+			f"and approve the proposed format ({st.format_profile}) in Desk and then read the file again. You "
+			"cannot approve it: do not offer to. Tell the user exactly this. A reconciliation can still be "
+			"started; its result will be posted to this chat only after that approval and re-read."
+		)
+	elif st.extraction_status == "Failed":
+		out["error"] = st.error_message
+		out["reply_instructions"] = (
+			"Nothing usable was read from this file. Tell the user the reason given in `error`, in their language, "
+			"and do not start a reconciliation with this statement or say a result will follow. Do not offer to "
+			"convert, re-map or retry this file yourself: you can't. The only way forward is a file in a supported "
+			"layout (a photo or PDF of the statement, or a spreadsheet with one amount column)."
 		)
 	return out
 

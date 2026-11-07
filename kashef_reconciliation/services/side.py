@@ -30,11 +30,18 @@ def resolve(given, kind, format_side=None, signals=()):
 	"""(side or None, confidence, reasons).
 	confidence: given / format / medium / unknown."""
 	given = canonical(given)
+	if kind == "Spreadsheet" and format_side in SIDES:
+		# An approved format's side was chosen by an Accounts Manager for every
+		# file with that layout; it beats a guess. On poc the agent sent our SAP
+		# export as the supplier statement and the supplier's file as our books.
+		return (
+			format_side,
+			"format",
+			(["given_side_overridden_by_format"] if given and given != format_side else []),
+		)
 	if given in SIDES:
 		return given, "given", []
 	if kind == "Spreadsheet":
-		if format_side in SIDES:
-			return format_side, "format", []
 		if signals:
 			return "Supplier Statement", "medium", list(signals)
 		return None, "unknown", []

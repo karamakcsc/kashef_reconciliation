@@ -219,6 +219,41 @@ Verified on the POC site (2026-11-08):
 3. 48 s after that turn ended, the Arabic summary and the card were in the
    chat, and the realtime event reached the user.
 
+## Never promise a result that can't come (POC site, 2026-11-08)
+
+A user reconciled a supplier's spreadsheet (sample 3) with our SAP export from
+the chat, waited, and got nothing. Four causes, all fixed:
+
+1. **The file was a debit/credit ledger** (الرصيد / دائن له / مدين عليه /
+   تفاصيل / التاريخ), a layout this version can't read.
+   - It got a proposed format mapping "details" to the invoice no. and the
+     balance to a date, and the statement sat in Needs Format.
+   - Now `normalize.is_debit_credit_ledger` fails such a file at once with a
+     clear message, unless an approved format exists for it.
+   - Uploading the same file again re-reads a Needs Format spreadsheet, which
+     also picks up a format approved since.
+2. **The agent offered to approve the format, then promised the result "within
+   minutes".**
+   - `describe()` now says that only an Accounts Manager approves formats, in
+     Desk.
+   - `start()` on a reconciliation blocked by Needs Format, Needs Side or
+     Failed says what a person must do, and forbids promising a result.
+   - A failed file must not be offered for "conversion".
+   - After a person approves the format and reads the file again in Desk, the
+     result is posted to the chat. Posting now happens whenever matching runs
+     outside a chat turn.
+3. **The agent swapped the sides.** It sent our SAP export as the supplier
+   statement.
+   - An approved format's side, chosen by an Accounts Manager, now beats any
+     given side (`side.resolve`; the conflict is reported).
+   - The tool asks for `auto` unless the user said which file is which.
+   - Desk "Read Files" refuses a file attached in the wrong field.
+4. **The first reply took 70–136 s** because kashef_chat's reading guide made
+   the model retype every row of both spreadsheets before calling any tool.
+   - The guide now says: if a tool performs the requested action on the file,
+     call it and don't reproduce the content.
+   - The same three-turn conversation then took 24 s, 47 s.
+
 ## Phase 1 evidence (POC site)
 
 - **Desk flow.** Photo + SAP export. The web request returned in 0.67 s, and
@@ -260,7 +295,7 @@ Verified on the POC site (2026-11-08):
 
 ## Known limits
 
-- No debit/credit/balance ledgers, no one-to-many matching, and no ERPNext
+- No debit/credit/balance ledgers (detected and refused with a clear message), no one-to-many matching, and no ERPNext
   source for our books (modelled, not built).
 - PDFs are read as images (up to 15 pages); CSV and DOCX statements aren't read.
 - Unattached page images aren't removed when a statement is deleted.

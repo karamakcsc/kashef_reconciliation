@@ -276,6 +276,24 @@ class TestSecondReadingShown(unittest.TestCase):
 		self.assertFalse(normalize.plausible_same_line(first, None))
 
 
+class TestLedgerDetection(unittest.TestCase):
+	def test_debit_credit_ledger(self):
+		# The poc file's header row, Arabic presentation forms included.
+		self.assertTrue(
+			normalize.is_debit_credit_ledger(
+				["الرصيد", "دائن له", "مدين عليه", "", "تفاصيل", "", "التاريخ", "\ufee1"]
+			)
+		)
+		self.assertTrue(normalize.is_debit_credit_ledger(["Date", "Ref", "Debit", "Credit", "Balance"]))
+
+	def test_not_a_ledger(self):
+		self.assertFalse(
+			normalize.is_debit_credit_ledger(["Reference", "Document Date", "Amount in local currency"])
+		)
+		self.assertFalse(normalize.is_debit_credit_ledger(["رقم الفاتورة", "التاريخ", "المبلغ"]))
+		self.assertFalse(normalize.is_debit_credit_ledger(["مدين", "Amount"]))
+
+
 class TestZeroSilentErrors(unittest.TestCase):
 	"""Phase 0 acceptance criterion: no misread row is ever auto-accepted."""
 
@@ -472,6 +490,15 @@ class TestSide(unittest.TestCase):
 		rows = list(workbook.worksheets[0].iter_rows(values_only=True))
 		workbook.close()
 		self.assertEqual(normalize.sheet_side_signals(rows), ([], None))
+
+	def test_format_side_beats_a_guess(self):
+		self.assertEqual(
+			side.resolve("supplier_statement", "Spreadsheet", "Our Books"),
+			("Our Books", "format", ["given_side_overridden_by_format"]),
+		)
+		self.assertEqual(side.resolve("our_books", "Spreadsheet", "Our Books"), ("Our Books", "format", []))
+		self.assertEqual(side.resolve("our_books", "Spreadsheet", None), ("Our Books", "given", []))
+		self.assertEqual(side.resolve("our_books", "Image", None)[0], "Our Books")
 
 	def test_side_lock(self):
 		for status in ("Queued", "Reading", "Ready", "Needs Review"):

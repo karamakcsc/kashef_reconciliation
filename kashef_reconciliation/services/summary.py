@@ -119,6 +119,24 @@ def get_summary(user, name, lang=None):
 		("" if out["gap_is_final"] else "Say clearly that the gap is BEFORE REVIEW and not final. ")
 		+ "Corrections, accepting or rejecting rows and completing the reconciliation are done by the user in the document, not by you."
 	)
+	blocked = [
+		f"{st['statement']}: {st['status']}"
+		for st in out["statements"].values()
+		if st and st.get("status") in ("Needs Format", "Needs Side", "Failed")
+	]
+	if rec.status in ("Awaiting Files", "Processing") and blocked:
+		# Nothing runs by itself here: a person must act first. On poc the agent
+		# promised a result "within minutes" for a statement awaiting format
+		# approval, and the user waited for nothing.
+		out["reply_instructions"] = (
+			"The reconciliation was created but has NO result, and none will come by itself: "
+			+ "; ".join(blocked)
+			+ ". Needs Format = an Accounts Manager must approve the proposed format in Desk and read the file "
+			"again (you cannot approve it). Needs Side = ask the user which side the file is. Failed = the file "
+			"cannot be used; say why. Tell the user exactly what is needed, add open_document_tag exactly as "
+			"given, and do NOT say the result will appear automatically."
+		)
+		return out
 	if rec.status in ("Awaiting Files", "Processing"):
 		# A photo is still being read in the background; it can't finish during
 		# this turn (same job queue). The result is posted to the chat later

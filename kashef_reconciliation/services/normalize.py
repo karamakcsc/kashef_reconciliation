@@ -16,6 +16,7 @@ Phase 0 (handwritten statement spike, 2026-11-04) set these rules:
 
 import hashlib
 import re
+import unicodedata
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from itertools import pairwise
@@ -314,6 +315,22 @@ def second_read_values(primary, second):
 		j = pairs.get(i)
 		out[i] = {f: (second[j].get(f) if j is not None else None) for f in FIELDS}
 	return out
+
+
+LEDGER_DEBIT = ("مدين", "debit")
+LEDGER_CREDIT = ("دائن", "credit")
+
+
+def is_debit_credit_ledger(headers):
+	"""A statement with separate debit and credit columns (مدين / دائن, usually
+	with a running balance). Not supported yet: on poc such a file (columns
+	الرصيد / دائن له / مدين عليه / تفاصيل / التاريخ) got a proposed format that
+	mapped "details" to the invoice no. and the balance to a date, and the
+	statement then waited for an approval that could only give a wrong result."""
+	cells = [unicodedata.normalize("NFKC", str(h or "")).strip().lower() for h in headers]
+	debit = {i for i, c in enumerate(cells) if any(w in c for w in LEDGER_DEBIT)}
+	credit = {i for i, c in enumerate(cells) if any(w in c for w in LEDGER_CREDIT)}
+	return bool(debit and credit and debit != credit)
 
 
 def plausible_same_line(a, b):

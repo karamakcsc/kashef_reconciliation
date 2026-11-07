@@ -111,9 +111,12 @@ def post_statement_read(user, statement):
 	"""A statement from a chat finished reading, but no reconciliation uses it
 	yet (the agent didn't start one): say so, so the user can ask to reconcile."""
 	st = frappe.db.get_value(
-		STATEMENT, statement, ["chat_session", "owner", "side", "line_count"], as_dict=True
+		STATEMENT,
+		statement,
+		["chat_session", "owner", "side", "line_count", "extraction_status"],
+		as_dict=True,
 	)
-	if not st or not st.chat_session or st.owner != user:
+	if not st or not st.chat_session or st.owner != user or st.extraction_status != "Ready":
 		return False
 	lang = chat_language(st.chat_session, user)
 	if not lang:

@@ -65,7 +65,8 @@ class IngestFileTool(_KashefReconTool):
 				"side": {
 					"type": "string",
 					"enum": ["auto", "supplier_statement", "our_books"],
-					"description": "Which side the file is; auto if unknown",
+					"description": "auto unless the USER said which file is which. Never guess from file names or content; "
+					"a known layout (e.g. our SAP export) sets its side itself.",
 				},
 				"supplier": {"type": "string", "description": "Supplier name or ID, if the user said it"},
 				"company": {
