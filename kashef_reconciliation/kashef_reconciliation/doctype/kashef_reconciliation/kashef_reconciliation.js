@@ -55,6 +55,7 @@ frappe.ui.form.on("Kashef Reconciliation", {
 	},
 
 	refresh(frm) {
+		release_stale_row_freeze();
 		guard_submit(frm);
 		render_summary(frm);
 		render_filter(frm);
@@ -158,6 +159,22 @@ frappe.ui.form.on("Kashef Reconciliation Item", {
 		);
 	},
 });
+
+// Safety net. Frappe's row form puts a counted dark backdrop over the page
+// (frappe.dom.freeze "grid-form"); if the row it belongs to is rebuilt or hidden
+// while open, hide_form() never runs and the page stays covered until a reload
+// (reported on poc after Confirm). Whenever no row form is open, such a
+// backdrop is stale: release it. Other freezes (a running request) are left alone.
+function release_stale_row_freeze() {
+	setTimeout(() => {
+		const $freeze = $("#freeze");
+		if (!$freeze.length || !$freeze.hasClass("grid-form")) return;
+		if ($(".grid-row-open:visible").length) return;
+		while (frappe.dom.freeze_count) frappe.dom.unfreeze();
+		$("#freeze").remove();
+		if (window.cur_frm) cur_frm.cur_grid = null;
+	}, 300);
+}
 
 function close_row_form(frm, cdn) {
 	const grid_row = frm.fields_dict.items.grid.grid_rows_by_docname[cdn];
@@ -508,7 +525,8 @@ function post(frm, method, args, done_message) {
 			freeze: true,
 		})
 		.then(() => frm.reload_doc())
-		.then(() => frappe.show_alert({ message: done_message, indicator: "green" }, 5));
+		.then(() => frappe.show_alert({ message: done_message, indicator: "green" }, 5))
+		.then(release_stale_row_freeze, release_stale_row_freeze);
 }
 
 // Says exactly what a Confirm means for this row before it is recorded; the
