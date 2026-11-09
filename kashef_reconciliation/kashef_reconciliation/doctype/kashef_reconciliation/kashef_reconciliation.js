@@ -323,6 +323,7 @@ function render_filter(frm) {
 			__("Needs Review"),
 			items.filter((r) => r.review_decision === "Pending").length,
 		],
+		["matched", __("Matched"), items.filter((r) => r.result === "Matched").length],
 		[
 			"diff",
 			__("Differences"),
@@ -353,6 +354,7 @@ function render_filter(frm) {
 
 function visible(frm, row) {
 	if (frm.kashef_filter === "review") return row.review_decision === "Pending";
+	if (frm.kashef_filter === "matched") return row.result === "Matched";
 	if (frm.kashef_filter === "diff") return !["Matched", "Excluded"].includes(row.result);
 	if (frm.kashef_filter === "excluded") return row.result === "Excluded";
 	return true;
