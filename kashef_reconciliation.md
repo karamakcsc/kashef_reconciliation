@@ -32,13 +32,27 @@ Summary، وقسم Setup فيه Statement Format وSettings.
 
 ### 2.1 التثبيت
 ```bash
-# يجب أن يكون frappe_assistant_core و kashef_chat مثبتين أولاً
+# 1. نزّل التطبيقات المطلوبة على الـ bench أولاً (تخطَّ أي تطبيق موجود)
+bench get-app https://github.com/buildswithpaul/Frappe_Assistant_Core --branch main
+bench get-app https://github.com/karamakcsc/kashef_chat.git --branch master
+# 2. نزّل هذا التطبيق (المستودع خاص: يحتاج السيرفر صلاحية على GitHub)
+bench get-app https://github.com/karamakcsc/kashef_reconciliation.git --branch master
+# 3. ثبّته على الموقع: يثبّت معه frappe_assistant_core و kashef_chat و erpnext تلقائياً
 bench --site <site> install-app kashef_reconciliation
 bench --site <site> migrate        # يحمّل صيغة SAP FBL1N ومساحة العمل والأيقونة
-bench build --app kashef_reconciliation
-# ثم أعد تشغيل الويب والـ workers
+bench restart
 ```
 التطبيقات المطلوبة: `erpnext`، `frappe_assistant_core`، `kashef_chat`.
+
+**ما يتم تلقائياً:**
+- مكتبات Python: كل ما في `pyproject.toml` لكل تطبيق يُنزَّل مع `bench get-app`.
+  هذا التطبيق نفسه بلا مكتبات خاصة، ويعتمد على مكتبات `kashef_chat`.
+- خط DejaVu اللازم لتصدير PDF بالعربي مرفق داخل `kashef_chat`، فلا حاجة لـ `apt install`.
+- `install-app` يثبّت التطبيقات المطلوبة على الموقع قبل هذا التطبيق.
+
+**ما لا يتم تلقائياً:** `install-app` لا يُنزّل التطبيقات المطلوبة، بل يثبّت الموجود
+منها في الـ bench فقط. لذلك الخطوة 1 أولاً، وإلا يتوقف بالرسالة
+`App <name> not in apps.txt`.
 
 ### 2.2 مزوّد القراءة
 - في **Kashef Chat Settings** يجب أن يكون هناك Provider للقراءة (File Reading Provider)
@@ -64,7 +78,7 @@ bench build --app kashef_reconciliation
 | Amount Tolerance | 0.005 | فرق المبلغ المقبول |
 | Date Tolerance (days) | 0 | فرق التاريخ المقبول |
 | Suggestion Window (days) | 45 | نافذة التاريخ للمطابقات المقترحة |
-| Plausible Age (days) | 730 | أقدم تاريخ معقول للسطر (لكشف أخطاء السنة) |
+| Plausible Age (days) | 730 | أقدم تاريخ معقول للسطر (لكشف أخطاء السنة). يُطبَّق على الصور وPDF فقط |
 | Limit to Our Books Period | مفعّل | أسطر المورد خارج فترة دفاترنا تُعلَّم |
 | Confusable Digit Pairs | `23,78,05,62,19,69,43` | أرقام تختلط في خط اليد |
 | Find Open Window (days) | 30 | مدة البحث عن مطابقات مفتوحة من الشات |
@@ -130,7 +144,14 @@ bench build --app kashef_reconciliation
 - **Ready to Complete**: لا يوجد شيء معلّق.
 
 ### الخطوة 4: المراجعة
-الجدول للقراءة فقط. استخدم فلتر **Needs Review**، واضغط على أي صف لترى:
+الجدول للقراءة فقط. فوقه أزرار فلترة، وكل زر يعرض عدد صفوفه:
+- **Needs Review**: الصفوف التي تنتظر قراراً (Pending).
+- **Matched**: الصفوف المتطابقة.
+- **Differences**: كل ما ليس Matched ولا Excluded.
+- **Excluded**: الأسطر المستبعدة. يظهر الزر فقط إذا كان هناك أسطر مستبعدة.
+- **All**: كل الصفوف.
+
+ابدأ بفلتر **Needs Review**، واضغط على أي صف لترى:
 - **Why this row needs attention**: سبب المراجعة بالكلمات، بالعربي أو الإنجليزي.
 - **The second reading differs**: ما قرأه القارئ الثاني، ويظهر فقط إذا كان على الأغلب
   نفس السطر.
