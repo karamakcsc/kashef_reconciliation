@@ -1,0 +1,131 @@
+{
+ "app": "kashef_reconciliation",
+ "charts": [],
+ "content": "[{\"id\": \"krHdr00001\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Quick Access</b></span>\", \"col\": 12}}, {\"id\": \"krShc00001\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kashef Reconciliation\", \"col\": 3}}, {\"id\": \"krShc00002\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kashef Statement\", \"col\": 3}}, {\"id\": \"krShc00003\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Statement Reconciliation Summary\", \"col\": 3}}, {\"id\": \"krSpc00001\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"krHdr00002\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Reports &amp; Masters</b></span>\", \"col\": 12}}, {\"id\": \"krCrd00001\", \"type\": \"card\", \"data\": {\"card_name\": \"Reconciliation\", \"col\": 4}}, {\"id\": \"krCrd00002\", \"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}, {\"id\": \"krCrd00003\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}]",
+ "creation": "2026-12-03 12:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "refresh",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Reconciliation",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Reconciliation",
+   "link_count": 2,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Kashef Reconciliation",
+   "link_count": 0,
+   "link_to": "Kashef Reconciliation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Kashef Statement",
+   "link_count": 0,
+   "link_to": "Kashef Statement",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Reports",
+   "link_count": 1,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Statement Reconciliation Summary",
+   "link_count": 0,
+   "link_to": "Statement Reconciliation Summary",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Setup",
+   "link_count": 2,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Kashef Statement Format",
+   "link_count": 0,
+   "link_to": "Kashef Statement Format",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Kashef Reconciliation Settings",
+   "link_count": 0,
+   "link_to": "Kashef Reconciliation Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kashef Reconciliation",
+ "name": "Reconciliation",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 50.0,
+ "shortcuts": [
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Kashef Reconciliation",
+   "link_to": "Kashef Reconciliation",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Kashef Statement",
+   "link_to": "Kashef Statement",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "label": "Statement Reconciliation Summary",
+   "link_to": "Statement Reconciliation Summary",
+   "type": "Report"
+  }
+ ],
+ "title": "Reconciliation",
+ "type": "Workspace"
+}

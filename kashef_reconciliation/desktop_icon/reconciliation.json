@@ -1,0 +1,21 @@
+{
+ "app": "kashef_reconciliation",
+ "creation": "2026-12-03 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon": "",
+ "icon_type": "Link",
+ "idx": 20,
+ "label": "Reconciliation",
+ "link_to": "Reconciliation",
+ "link_type": "Workspace Sidebar",
+ "logo_url": "/assets/kashef_reconciliation/icons/reconciliation.svg",
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "name": "Reconciliation",
+ "owner": "Administrator",
+ "restrict_removal": 0,
+ "roles": [],
+ "standard": 1
+}
