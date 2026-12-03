@@ -4,6 +4,21 @@ app_publisher = "KCSC"
 app_description = "Supplier statement reconciliation for Kashef (Desk + chat tools)"
 app_email = "claude@kcsc.com.jo"
 app_license = "mit"
+app_logo_url = "/assets/kashef_reconciliation/icons/reconciliation.svg"
+app_home = "/desk/reconciliation"
+
+# The Apps menu (sidebar header) and the apps screen list only apps that
+# declare this; without it the app is installed but missing from both.
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"logo": app_logo_url,
+		"title": app_title,
+		"route": app_home,
+		# erpnext is a required app; its check hides the app from website users only.
+		"has_permission": "erpnext.check_app_permission",
+	}
+]
 
 # kashef_chat provides the file reader, the LLM providers and the chat;
 # erpnext provides Supplier and Company; the chat tools subclass Frappe

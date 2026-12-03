@@ -22,7 +22,9 @@
 - رفع نفس الملف (نفس المحتوى) لنفس الجهة والشركة يعيد استخدام نفس الكشف، فأي تصحيح
   يظهر في كل مطابقة تستخدمه.
 
-**الدخول:** من شاشة التطبيقات عبر أيقونة **Reconciliation**. تفتح مساحة العمل، وفيها
+**الدخول:** من قائمة **Apps** في رأس الـ sidebar (أو شاشة All apps) باختيار
+**Kashef Reconciliation**، أو من أيقونة **Reconciliation**، أو مباشرة من
+`/desk/reconciliation`. تفتح مساحة العمل، وفيها
 روابط Kashef Reconciliation وKashef Statement وتقرير Statement Reconciliation
 Summary، وقسم Setup فيه Statement Format وSettings.
 
@@ -39,7 +41,7 @@ bench get-app https://github.com/karamakcsc/kashef_chat.git --branch master
 bench get-app https://github.com/karamakcsc/kashef_reconciliation.git --branch master
 # 3. ثبّته على الموقع: يثبّت معه frappe_assistant_core و kashef_chat و erpnext تلقائياً
 bench --site <site> install-app kashef_reconciliation
-bench --site <site> migrate        # يحمّل صيغة SAP FBL1N ومساحة العمل والأيقونة
+bench --site <site> migrate        # يحمّل صيغة SAP FBL1N ومساحة العمل والـ sidebar والأيقونة
 bench restart
 ```
 التطبيقات المطلوبة: `erpnext`، `frappe_assistant_core`، `kashef_chat`.
@@ -300,6 +302,8 @@ Kashef Statement:
 | صف يظهر كفاتورة مكررة | غالباً قراءة خاطئة لرقم. راجع **View Source Page** وقراءة القارئ الثاني، ثم **Correct**. |
 | رسالة "Company required" | يجب اختيار الشركة يدوياً، وكشوف المطابقة يجب أن تكون من نفس الشركة. |
 | النتيجة لم تصل للشات | تأكد أن الـ workers تعمل (طابور `long`)، وأن الكشف ليس في Needs Format / Needs Side / Failed. |
+| التطبيق غير ظاهر في قائمة **Apps** | القائمة تعرض فقط التطبيقات التي تعرّف `add_to_apps_screen` في `hooks.py`، وهو موجود في هذا التطبيق. شغّل `bench build --app kashef_reconciliation` ثم `bench restart`، لأن `hooks.py` يُقرأ عند تشغيل العمليات. |
+| بعد `migrate` تغيّرت عناصر الـ sidebar وترتيبها | ملف `kashef_reconciliation/sidebar/reconciliation/reconciliation.json` غير موجود في نسخة التطبيق على السيرفر. في frappe 16.6x وما بعده يحذف `migrate` أي Sidebar مُعلَّم standard وليس له ملف، فيظهر sidebar يولّده frappe تلقائياً. أرجِع الملف ثم شغّل `migrate` مرة أخرى. |
 
 ---
 

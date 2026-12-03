@@ -55,9 +55,13 @@ bench get-app https://github.com/karamakcsc/kashef_reconciliation.git --branch m
 # 3. Install on the site: frappe_assistant_core, kashef_chat and erpnext are
 #    installed first automatically if the site doesn't have them yet
 bench --site <site> install-app kashef_reconciliation
-bench --site <site> migrate                       # loads the SAP FBL1N format fixture
+bench --site <site> migrate                       # loads the SAP FBL1N format fixture, workspace, sidebar and icon
 bench restart                                     # no JS bundle to build: form scripts are served as they are
 ```
+
+After `migrate` the app shows in the **Apps** menu (sidebar header) and on the
+apps screen, opening `/desk/reconciliation`. That entry comes from
+`add_to_apps_screen` in `hooks.py`; frappe 16 lists only apps that declare it.
 
 Required apps: `frappe_assistant_core`, `kashef_chat`, `erpnext`. This app has
 no Python packages of its own; `kashef_chat`'s are installed by its own
@@ -156,6 +160,33 @@ gets **no side**, and nothing is read until a person chooses one.
 - **Recommendation:** evaluate a Claude reader (a settings change) on several
   more real statements before relying on handwritten amounts. Printed and
   digital documents aren't affected.
+
+## Desk navigation (shipped as files)
+
+The app ships its own desk entry points, so a new site gets them from
+`migrate`, without any manual setup:
+
+| Record | File | Read by |
+|---|---|---|
+| Apps-menu entry | `add_to_apps_screen` in `hooks.py`, logo `public/icons/reconciliation.svg` | every frappe 16 |
+| Workspace `Reconciliation` | `kashef_reconciliation/workspace/reconciliation/` | every frappe 16 |
+| Desktop Icon `Reconciliation` | `desktop_icon/reconciliation.json` | every frappe 16 |
+| Sidebar `Reconciliation` (`Sidebar` doctype) | `kashef_reconciliation/sidebar/reconciliation/` | frappe 16.6x and later |
+| Sidebar `Reconciliation` (old `Workspace Sidebar`) | `workspace_sidebar/reconciliation.json` | frappe 16 before the `Sidebar` doctype |
+
+Both sidebar files are kept on purpose. From around frappe 16.6x the sidebar
+is a `Sidebar` record exported per module, and the old app-level
+`workspace_sidebar/` folder is no longer imported. A `Sidebar` row marked
+**standard** with no file in its app counts as an orphan, so `bench migrate`
+deletes it, and the module falls back to a sidebar frappe generates on the
+fly (different items, different order). Earlier frappe 16 releases have no
+`Sidebar` doctype, so they skip that folder and still read
+`workspace_sidebar/`.
+
+To change any of these, edit them on a developer-mode site. frappe then
+writes them back into these files. On a production site, an edit to a
+standard workspace or sidebar is saved as that site's own customisation and
+never reaches the files.
 
 ## Known limits
 
