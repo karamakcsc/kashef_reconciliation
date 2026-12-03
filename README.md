@@ -161,6 +161,42 @@ gets **no side**, and nothing is read until a person chooses one.
   more real statements before relying on handwritten amounts. Printed and
   digital documents aren't affected.
 
+## What ships as data
+
+Everything a new site needs comes from files in this app, through
+`install-app` / `migrate`:
+
+| Data | Where |
+|---|---|
+| Statement format **SAP FBL1N** (approved) | fixture, `fixtures/kashef_statement_format.json` (`fixtures` in `hooks.py`) |
+| Report **Statement Reconciliation Summary** | `kashef_reconciliation/report/` (standard report) |
+| Workspace, sidebar, desktop icon, Apps-menu entry | see "Desk navigation" below |
+
+Formats with status **Proposed** (`Proposed <hash>`) are site data. They
+are created when an unknown spreadsheet is read, and an Accounts Manager
+approves or rejects them on that site, so they are deliberately not
+fixtures. The same goes for **Kashef Reconciliation Settings** (reader
+models, matching rules): its defaults live in the doctype, and a site's own
+values stay on that site.
+
+The bench was checked on 2026-12-04. The apps' doctypes have no Custom Field,
+Property Setter, Client Script, Server Script, Print Format, Notification or
+Workflow that exists only in a site database.
+
+## Permissions
+
+| Role | Kashef Reconciliation | Kashef Statement | Statement Format | Settings |
+|---|---|---|---|---|
+| Accounts User | create, write, submit (**own only**) | create, write (**own only**) | read | none |
+| Accounts Manager | everything incl. cancel/amend | create, write, delete | create, write, approve | read, write |
+| System Manager | everything | everything | everything | everything |
+
+"Own only" is `if_owner` on the doctype's permission row. A change made on a
+site through **Role Permissions Manager** is stored as `Custom DocPerm`. It
+overrides these rows on that site, and `migrate` leaves it in place.
+**Reset to defaults** in Role Permissions Manager returns that doctype to
+the app's rows.
+
 ## Desk navigation (shipped as files)
 
 The app ships its own desk entry points, so a new site gets them from
@@ -182,6 +218,9 @@ deletes it, and the module falls back to a sidebar frappe generates on the
 fly (different items, different order). Earlier frappe 16 releases have no
 `Sidebar` doctype, so they skip that folder and still read
 `workspace_sidebar/`.
+
+The workspace file carries `"standard": 1`, as erpnext's do. Without it a
+fresh site imports the workspace as its own page, not as app content.
 
 To change any of these, edit them on a developer-mode site. frappe then
 writes them back into these files. On a production site, an edit to a

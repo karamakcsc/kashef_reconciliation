@@ -96,9 +96,15 @@ bench restart
 
 | الدور | Reconciliation | Statement | Statement Format | Settings |
 |---|---|---|---|---|
-| Accounts User | إنشاء، تعديل، Submit | إنشاء، تعديل | قراءة فقط | — |
+| Accounts User | إنشاء، تعديل، Submit — **مستنداته فقط** | إنشاء، تعديل — **مستنداته فقط** | قراءة فقط | — |
 | Accounts Manager | إنشاء، تعديل، Submit | إنشاء، تعديل | تعديل **واعتماد** | تعديل |
 | System Manager | كامل | كامل | كامل | تعديل |
+
+"مستنداته فقط" تعني `if_owner` في صلاحيات الـ doctype: يرى Accounts User ويعدّل المطابقات
+والكشوف التي أنشأها هو فقط، بينما يرى Accounts Manager الجميع. إذا عدّل أحد الصلاحيات من
+**Role Permissions Manager** على موقع ما، تُحفظ كـ Custom DocPerm وتتقدّم على ما في التطبيق،
+ولا يغيّرها `migrate`. للرجوع إلى صلاحيات التطبيق: **Role Permissions Manager → Reset to defaults**
+على الـ doctype المعني.
 
 ---
 
