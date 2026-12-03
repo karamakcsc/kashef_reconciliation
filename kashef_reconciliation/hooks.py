@@ -7,8 +7,16 @@ app_license = "mit"
 
 # kashef_chat provides the file reader, the LLM providers and the chat;
 # erpnext provides Supplier and Company; the chat tools subclass Frappe
-# Assistant Core's BaseTool directly.
-required_apps = ["frappe_assistant_core", "kashef_chat", "erpnext"]
+# Assistant Core's BaseTool directly. Written as org/repo so a missing app
+# fails with "App <name> not in apps.txt" instead of a bare
+# InvalidRemoteException (kashef_chat's hooks.py explains). All three must
+# already be fetched into the bench: required_apps installs them on the site,
+# it does not download them.
+required_apps = [
+	"buildswithpaul/frappe_assistant_core",
+	"karamakcsc/kashef_chat",
+	"frappe/erpnext",
+]
 
 # Chat tools, loaded by Frappe Assistant Core's ToolRegistry only while its
 # `custom_tools` plugin is enabled. Through FAC they reach both the Desk chat

@@ -46,13 +46,24 @@ other started:
 ## Install (per site)
 
 ```bash
-bench get-app <repo-url-or-path>                  # frappe_assistant_core and kashef_chat first
+# 1. Fetch the required apps into the bench first (skip any already there;
+#    erpnext must be on the same major version as frappe)
+bench get-app https://github.com/buildswithpaul/Frappe_Assistant_Core --branch main
+bench get-app https://github.com/karamakcsc/kashef_chat.git --branch master
+# 2. Fetch this app (private repo: needs GitHub access on the server)
+bench get-app https://github.com/karamakcsc/kashef_reconciliation.git --branch master
+# 3. Install on the site: frappe_assistant_core, kashef_chat and erpnext are
+#    installed first automatically if the site doesn't have them yet
 bench --site <site> install-app kashef_reconciliation
 bench --site <site> migrate                       # loads the SAP FBL1N format fixture
-# restart web and workers (no JS bundle to build: form scripts are served as they are)
+bench restart                                     # no JS bundle to build: form scripts are served as they are
 ```
 
-Required apps: `frappe_assistant_core`, `kashef_chat`, `erpnext`.
+Required apps: `frappe_assistant_core`, `kashef_chat`, `erpnext`. This app has
+no Python packages of its own; `kashef_chat`'s are installed by its own
+`bench get-app`. `required_apps` installs the required apps on the site but
+never downloads them: if one isn't in the bench, `install-app` stops with
+`App <name> not in apps.txt`.
 
 ### Chat tools
 
