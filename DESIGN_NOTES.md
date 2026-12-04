@@ -655,6 +655,25 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
 - **The agent sees computed numbers only:** counts, totals, statuses and
   sanitized invoice numbers, never party names, remarks or lines. A statement
   can't carry instructions to the agent.
+- **Chat attachments (2026-12-05).**
+  - The problem: kashef_chat put an attached spreadsheet's text into the chat
+    model's message before any tool ran. On KRC-2026-00030 that was about
+    3,000 characters (24 rows) of the SAP export, which broke the rule above.
+  - The fix: `services/chat_claims.py` uses kashef_chat's generic
+    `kashef_chat_attachment_claims` hook to claim a spreadsheet when any of
+    these holds:
+    - its column signature matches an **approved** Statement Format;
+    - it is a debit/credit ledger (`is_debit_credit_ledger`);
+    - it has supplier-side signals (`sheet_side_signals`).
+  - A claimed file shows the model only its name, file_url and a note to use
+    `kashef_recon_ingest_file`. This holds for the message, a follow-up's
+    re-read, regenerate and `read_attachment`.
+  - Tested in `tests/test_chat_claims.py` through kashef_chat's real reader:
+    - the SAP export with its approved format is claimed;
+    - a ledger is claimed;
+    - a plain sheet reaches the model as before;
+    - our SAP export with no approved format is not claimed, because it has
+      no signals.
 - **People act, not the agent.** Corrections, confirm/reject, exclude/include,
   Fix Year, Change Side and Submit exist only as whitelisted endpoints and the standard Submit.
   A plain save that changes computed fields or rows is rejected.
@@ -665,14 +684,12 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
 
 ## Known limits
 
-- **Files attached in the chat reach the chat model** (found 2026-12-05,
-  decision pending). kashef_chat's generic attachment reader puts a
-  spreadsheet's text into the user message before any tool runs: about 3,000
-  characters (24 rows) of the SAP export on KRC-2026-00030. A scanned PDF
-  sends only a note, and its pages are read only if the model calls
-  `read_attachment`. The reconciliation tools themselves still return
-  computed values only, but this path breaks "the agent sees computed
-  numbers only". A fix needs a generic hook in kashef_chat.
+- **What a chat attachment still shows the model.**
+  - A spreadsheet that none of the three tests claims (see Security) still
+    reaches the model as text. Examples: a supplier sheet with no signals, or
+    our export before its format is approved.
+  - Images and scanned PDFs are unchanged. They send a note only, but the
+    model can call `read_attachment` and see the pages.
 - Debit/credit ledgers are read as spreadsheets only. Reading one from a photo
   is deferred until there is a real sample to build and measure it on
   (decided 2026-12-05); no one-to-many matching, and no ERPNext

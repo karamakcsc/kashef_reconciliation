@@ -52,4 +52,9 @@ kashef_chat_on_turn_saved = ["kashef_reconciliation.services.chat_link.on_turn_s
 # review and completion belong in the form).
 kashef_chat_open_in_desk = ["Kashef Reconciliation", "Kashef Statement"]
 
+# Statements and ledger exports attached in a chat: their content never goes
+# into the chat model's message; the model gets the file_url and a note to use
+# the tools (see services/chat_claims.py).
+kashef_chat_attachment_claims = ["kashef_reconciliation.services.chat_claims.claim_attachment"]
+
 fixtures = [{"dt": "Kashef Statement Format", "filters": [["name", "in", ["SAP FBL1N"]]]}]
