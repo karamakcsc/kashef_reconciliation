@@ -43,6 +43,36 @@ def parse_invoice(raw, regex=None):
 	return re.sub(r"\s+", "", text) or None
 
 
+# A "number" written with exactly two decimals: on KRC-2026-00028 (demo, a
+# debit/credit ledger) the supplier typed the amount "١٩١.٤٠ف" into the details
+# column, and parse_invoice turned it into invoice no. 19140.
+AMOUNT_LIKE = re.compile(r"\d+(?:,\d{3})*[.٫]\d{2}|\d+,\d{2}")
+INVOICE_SUFFIX = re.compile("[\u0641\ufed1-\ufed4\\s]")  # ف in any presentation form, spaces
+
+
+def invoice_is_amount(raw, amount, tolerance=Decimal("0.005")):
+	"""Whether an invoice cell holds the line's own amount instead of a number:
+	a decimal separator followed by exactly two digits (after the trailing «ف»
+	and spaces are dropped), worth the line's amount within `tolerance`."""
+	if amount is None:
+		return False
+	text = INVOICE_SUFFIX.sub("", to_ascii(raw))
+	if not AMOUNT_LIKE.fullmatch(text):
+		return False
+	value = parse_amount(text.replace("٫", "."))
+	return value is not None and abs(abs(value) - abs(Decimal(str(amount)))) <= tolerance
+
+
+def drop_amount_invoice(line):
+	"""invoice_no = None and the `invoice_is_amount` flag when the invoice cell is
+	the amount. invoice_no_raw is kept, so the reviewer still sees what was
+	written. A flagged line always goes to review."""
+	if line.get("invoice_no") and invoice_is_amount(line.get("invoice_no_raw"), line.get("amount")):
+		line["invoice_no"] = None
+		line["check_flags"] = [*(line.get("check_flags") or []), "invoice_is_amount"]
+	return line
+
+
 def parse_amount(raw):
 	if isinstance(raw, int | float | Decimal):
 		return Decimal(str(raw)).quantize(Q3, rounding=ROUND_HALF_UP)
@@ -248,6 +278,7 @@ def lines_from_reading(output, page=1, unit_label=None):
 				"remarks": remarks[:500],
 			}
 		)
+		drop_amount_invoice(lines[-1])
 	return lines, roles
 
 
@@ -428,6 +459,7 @@ def ledger_lines(rows, header_index=None):
 				"remarks": "",
 			}
 		)
+		drop_amount_invoice(lines[-1])
 	total = sum((l["amount"] for l in lines), Decimal(0))
 	return lines, {
 		"total_row": total_row,
@@ -611,6 +643,7 @@ def sheet_lines(rows, profile, header_index=None):
 				"remarks": "",
 			}
 		)
+		drop_amount_invoice(lines[-1])
 	total = sum((l["amount"] for l in lines if l["amount"] is not None), Decimal(0))
 	return lines, {
 		"total_row": total_row,

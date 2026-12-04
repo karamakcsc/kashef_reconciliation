@@ -98,18 +98,30 @@ Phase 0 accuracy, one handwritten page:
 
 ## Matching (`services/match.py`, pure Python)
 
-- **Passes.**
+- **Passes**, in this order:
   1. Exact normalized invoice number. If the number repeats on either side,
      the row still pairs when exactly one row on each side agrees on invoice
      no + date + amount (pass 1b, below).
-  2. One confusable digit or two adjacent digits swapped, with the same amount
-     and a date in the window. A suggestion.
-  3. Amount + date only, unique both ways, same date tried first. A suggestion.
+  2. Pass 1c: same invoice no. and amount, date within the suggestion window,
+     unique both ways. Matched with Differences (date), reviewed.
+  3. Same amount and same date, unique both ways. A suggestion
+     (`same_amount_and_date`).
+  4. Pass 2: one confusable digit or two adjacent digits swapped, with the
+     same amount and a date in the window. Candidates are ranked by date
+     distance. The pair is refused when another free supplier row of the same
+     amount is closer to our row. A suggestion.
+  5. Pass 3: amount + date only, unique both ways, same date tried first. A
+     suggestion. When both rows carry different, unrelated numeric invoice
+     numbers, the window is `amount_only_window_days` (7), not the suggestion
+     window.
 
-  For a row whose year failed the check, passes 2–3 compare day and month only.
+  For a row whose year failed the check, the date comparisons in 1c, 2 and 3
+  use day and month only. Items 2 and 3 are stored as pass 1 and pass 3. See
+  "Typed ledgers against SAP" below.
 - **Reasons:** digit_confusion, transposition, amount_separator_shift ("297,50"
   read as "2975,0"), date_day_month_swap, year_only, year_implausible,
-  outside_period, duplicate, balance_break, amount_missing. These are stored
+  outside_period, duplicate, balance_break, amount_missing,
+  amount_and_date_only, same_amount_and_date, invoice_is_amount. These are stored
   codes. Users only see words: `chat_text.REASONS` in English and Arabic,
   sent to the form through `onload`, so Desk and chat say the same.
 - **Review policy:** only an exact three-field match with no failed check is
@@ -128,6 +140,73 @@ Expected result on the anonymized ground truth (a unit test):
 - six rows only on the supplier statement, two of them outside our books'
   period;
 - gap 1,187.15, or 2,448.05 when one ambiguous cell is read the other way.
+
+## Typed ledgers against SAP (KRC-2026-00028, demo site, 2026-12-05)
+
+The first real ledger-against-SAP run had correct totals but several wrong
+pairings. The supplier sent an Excel debit/credit ledger: 59 lines, three
+accounts one after another. Our side was SAP FBL1N: 48 lines. The totals were
+7,021.61 and 7,483.18, with a gap of −461.57.
+
+**Crossed pairs.** Supplier "٦٥ف" (25/5, 191.40) was paired with our EIN00056
+(24/4) by pass 2 as a transposition (65↔56). Supplier "١٩١.٤٠ف" (24/4) was then
+paired with our EIN00057 (25/5) by pass 3. Each of them had a row of the same
+amount on its own date. Pass 2 accepted any date in the 45-day window, and it
+ran before anything tried an exact date.
+- Fix: same amount and same date now run before pass 2. This is pass 3's
+  window 0, moved up.
+- Pass 2 ranks several candidates by date distance instead of refusing all of
+  them.
+- Pass 2 refuses a pair when another free supplier row of the same amount is
+  closer to our row.
+
+**The amount typed as the number.** "١٩١.٤٠ف" became invoice no. 19140.
+- Fix: a cell whose text (without «ف» and spaces) is a number with exactly two
+  decimals, worth the line's own amount, gives `invoice_no = None` and the
+  check flag `invoice_is_amount`. The raw value is kept. This applies in
+  `ledger_lines`, `sheet_lines` and `lines_from_reading`.
+- A flagged line is always reviewed.
+- `review._line_dict` applies the same rule at matching time to lines read
+  before this change. The stored line changes only when the file is read
+  again, and a person's correction of the number is never overridden.
+
+**A suggestion on the amount alone.** Supplier 265 (30/8) was suggested
+against our 186 (26/7). Both are 191.40, 35 days apart, and the two numbers
+have nothing in common. Two different numbers are evidence against the pair.
+- Fix: when both numbers are numeric, differ, and are neither a digit variant
+  nor a prefix or suffix of each other, pass 3 may bridge only
+  `amount_only_window_days`. That is a new setting, 7 days by default.
+- 285 against our 900285 (a prefix) is still suggested.
+- A row with no usable number keeps the 45-day window.
+
+**Repeated numbers.** The supplier repeats 4, 5, 6 and 15, for example 5 at
+60.00 on 13/5 and 5 at 247.50 on 21/7. Pass 1 skips repeated numbers. Their
+true pairs, 1 to 5 days apart, fell to pass 3 as "amount and date only",
+although the number agreed too.
+- Fix: pass 1c (same number and amount, a date in the window, unique both
+  ways). The result is Matched with Differences, with the date flag.
+
+**Misread hints on typed files.** Invoice 1, dated 4/2 by the supplier and
+3/2 by us, said `digit_confusion`.
+- These hints exist for handwriting misreads: digit_confusion and
+  transposition on a date or an amount, amount_separator_shift and
+  date_day_month_swap.
+- Fix: `run_matching` sets `cfg["supplier_handwritten"]` from the supplier
+  statement's source (Image/PDF). The hints run only then.
+- year_only and year_implausible are unchanged.
+- The pure default is True, so a caller that passes no setting keeps every
+  hint, as the Phase 0 tests do.
+
+**The review policy is unchanged.** Only an exact three-field match with no
+failed check is accepted automatically. Every pair these changes add or move
+is reviewed.
+
+**Effect on the Phase 0 evidence.** The ground truth, the best reading and the
+worst reading give the same items as before, and the zero-silent-errors test
+passes. In three gpt-4.1 split readings the misread 105 is no longer
+suggested against our 115 (the ground truth has 105 only on the supplier
+statement). The misread 79 now comes from pass 1c rather than pass 3. Both
+are still reviewed.
 
 ## Review usability (from the first real review on the POC site, 2026-11-05)
 

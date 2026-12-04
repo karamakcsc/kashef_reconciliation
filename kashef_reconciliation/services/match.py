@@ -22,6 +22,15 @@ DEFAULT_CFG = {
 	"amount_tol": Decimal("0.005"),
 	"date_tol_days": 0,
 	"suggest_days": 45,
+	# Pass 3's window when both rows carry a different, unrelated numeric invoice
+	# no. (KRC-2026-00028: 265 on 30/8 paired with 186 on 26/7, 35 days apart, on
+	# the amount alone). See _amount_only_window.
+	"amount_only_window_days": 7,
+	# The misread hints (digit_confusion / transposition on a date or an amount,
+	# amount_separator_shift, date_day_month_swap) describe handwriting misreads.
+	# run_matching sets this from the supplier statement's source; the default is
+	# True so a caller that says nothing keeps every hint.
+	"supplier_handwritten": True,
 	"confusables": [{"2", "3"}, {"7", "8"}, {"0", "5"}, {"6", "2"}, {"1", "9"}, {"6", "9"}, {"4", "3"}],
 	"limit_to_our_period": True,
 }
@@ -60,6 +69,29 @@ def _window_days(s, o):
 	return _days(s, o)
 
 
+def _related_numbers(a, b, confusables):
+	"""One number is the other with a digit misread, two digits swapped, or a
+	prefix/suffix added (285 and our 900285 on KRC-2026-00028). The shorter
+	number needs two digits: a lone "1" would be a prefix of half the ledger."""
+	if digit_variant(a, b, confusables):
+		return True
+	short, long = sorted((a, b), key=len)
+	return len(short) >= 2 and (long.startswith(short) or long.endswith(short))
+
+
+def _amount_only_window(s, o, cfg):
+	"""Pass 3's window for a pair. Two different numeric invoice numbers with no
+	relation between them are evidence AGAINST the pair, so the amount alone may
+	only bridge amount_only_window_days (KRC-2026-00028: 265 on 30/8 and 186 on
+	26/7, both 191.40, 35 days apart, were suggested). When either side has no
+	usable number (empty, or the amount written as the number), nothing argues
+	against the pair and the suggestion window applies."""
+	a, b = s.get("invoice_no") or "", o.get("invoice_no") or ""
+	if a.isdigit() and b.isdigit() and a != b and not _related_numbers(a, b, cfg["confusables"]):
+		return min(cfg["amount_only_window_days"], cfg["suggest_days"])
+	return cfg["suggest_days"]
+
+
 def digit_variant(a, b, confusables):
 	"""'digit_confusion' (one confusable digit), 'transposition' (two adjacent
 	digits swapped) or None."""
@@ -78,9 +110,14 @@ def _amount_str(x):
 
 
 def hints(s, o, cfg):
+	"""Why two paired rows differ. The misread hints are for handwriting only: on
+	KRC-2026-00028 (Excel against SAP) invoice 1, dated 4/2 by the supplier and
+	3/2 by us, said "digit_confusion", which means nothing for typed dates."""
 	out = []
+	handwritten = cfg.get("supplier_handwritten", True)
 	if (
-		s.get("amount") is not None
+		handwritten
+		and s.get("amount") is not None
 		and o.get("amount") is not None
 		and abs(s["amount"] - o["amount"]) > cfg["amount_tol"]
 	):
@@ -95,7 +132,7 @@ def hints(s, o, cfg):
 		# Phase 1 on poc: a re-encoded copy of the same photo had ٢٠٢٦ read as 2023
 		# on 16 rows. Day and month agree, so the reviewer sees it's the year only.
 		out.append("year_only")
-	elif sd and od and sd != od:
+	elif handwritten and sd and od and sd != od:
 		h = digit_variant(
 			f"{sd.day:02d}{sd.month:02d}{sd.year}", f"{od.day:02d}{od.month:02d}{od.year}", cfg["confusables"]
 		)
@@ -173,10 +210,17 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None, excluded=()):
 
 	dup_s, dup_o = dup_keys(S), dup_keys(O)
 
+	def amount_fits(a, b):
+		return (
+			a.get("amount") is not None
+			and b.get("amount") is not None
+			and abs(a["amount"] - b["amount"]) <= cfg["amount_tol"]
+		)
+
 	def allowed(i, j):
 		return j not in used_o and (S[i].get("ref"), O[j].get("ref")) not in rejected
 
-	def pair(i, j, pass_no, suggested_reason=None):
+	def pair(i, j, pass_no, suggested_reason=None, force_review=False):
 		s, o = S[i], O[j]
 		flags = []
 		if (
@@ -206,8 +250,10 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None, excluded=()):
 				"pass": pass_no,
 				"s": s,
 				"o": o,
-				# Phase 0 review policy: exact 3-field match and no failed check, else review.
-				"needs_review": result != MATCHED or bool(s.get("check_flags")),
+				# Phase 0 review policy: exact 3-field match and no failed check, else
+				# review. force_review: a pairing by a later pass is reviewed even if
+				# its values happen to agree within tolerance.
+				"needs_review": result != MATCHED or bool(s.get("check_flags")) or force_review,
 			}
 		)
 		used_s.add(i)
@@ -250,7 +296,66 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None, excluded=()):
 		if back == [i]:
 			pair(i, cands[0], 1)
 
-	# Pass 2: confusable/transposed key + amount within tolerance + date in window -> suggestion only.
+	# Pass 1c: same invoice no. and amount, date within the suggestion window,
+	# unique both ways among the rows still free. KRC-2026-00028: the supplier
+	# repeats 4, 5, 6 and 15 (e.g. 5 · 60.00 on 13/5 and 5 · 247.50 on 21/7), so
+	# pass 1 skipped them, and their true pairs, 1-5 days apart, fell to pass 3
+	# as "amount and date only" although the number agreed too. A dated
+	# difference is a difference: DIFF with the date flag, always reviewed.
+	def same_key_amount(a, b):
+		return (
+			a.get("invoice_no")
+			and a.get("invoice_no") == b.get("invoice_no")
+			and amount_fits(a, b)
+			and _window_days(a, b) <= cfg["suggest_days"]
+		)
+
+	for i, s in enumerate(S):
+		if i in used_s or not s.get("invoice_no"):
+			continue
+		cands = [j for j, o in enumerate(O) if allowed(i, j) and same_key_amount(s, o)]
+		if len(cands) != 1:
+			continue
+		back = [k for k, s2 in enumerate(S) if k not in used_s and same_key_amount(s2, O[cands[0]])]
+		if back == [i]:
+			pair(i, cands[0], 1, force_review=True)
+
+	def amount_and_date(max_window, reason):
+		"""Pair on amount + date alone, a unique candidate both ways -> suggestion.
+		max_window(s, o): the largest date distance allowed for that pair."""
+		for i, s in enumerate(S):
+			if i in used_s or s.get("amount") is None:
+				continue
+			cands = [
+				j
+				for j, o in enumerate(O)
+				if allowed(i, j) and amount_fits(s, o) and _window_days(s, o) <= max_window(s, o)
+			]
+			if len(cands) != 1:
+				continue
+			j = cands[0]
+			back = [
+				k
+				for k, s2 in enumerate(S)
+				if k not in used_s
+				and amount_fits(s2, O[j])
+				and _window_days(s2, O[j]) <= max_window(s2, O[j])
+			]
+			if back == [i]:
+				pair(i, j, 3, suggested_reason=reason)
+
+	# Same amount AND same date, before any approximate pass. KRC-2026-00028:
+	# "٦٥ف" (25/5) was paired with EIN00056 (24/4) by pass 2 as 65<->56, and then
+	# "١٩١.٤٠ف" (24/4) with EIN00057 (25/5): crossed, when each had a row of the
+	# same amount on its own date. (This is pass 3's window 0, moved up; on poc it
+	# already split two supplier rows of 50.)
+	amount_and_date(lambda s, o: 0, "same_amount_and_date")
+
+	# Pass 2: confusable/transposed key + amount within tolerance + date in window
+	# -> suggestion only. Several candidates are ranked by date distance instead
+	# of all being refused, and the pair is refused when another free supplier
+	# row with the same amount is closer in date to our row (the both-ways check
+	# of pass 3; the crossed pair above is what it prevents).
 	for i, s in enumerate(S):
 		if i in used_s or s.get("amount") is None:
 			continue
@@ -259,45 +364,27 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None, excluded=()):
 			if not allowed(i, j) or o.get("amount") is None:
 				continue
 			h = digit_variant(s.get("invoice_no"), o.get("invoice_no"), cfg["confusables"])
-			if (
-				h
-				and abs(s["amount"] - o["amount"]) <= cfg["amount_tol"]
-				and _window_days(s, o) <= cfg["suggest_days"]
-			):
-				cands.append((j, h))
-		if len(cands) == 1:
-			pair(i, cands[0][0], 2, suggested_reason=cands[0][1])
+			if h and amount_fits(s, o) and _window_days(s, o) <= cfg["suggest_days"]:
+				cands.append((_window_days(s, o), j, h))
+		if not cands:
+			continue
+		cands.sort()
+		if len(cands) > 1 and cands[0][0] == cands[1][0]:
+			continue  # two candidates equally close: nothing to choose by
+		distance, j, h = cands[0]
+		if any(
+			k != i and k not in used_s and amount_fits(s2, O[j]) and _window_days(s2, O[j]) < distance
+			for k, s2 in enumerate(S)
+		):
+			continue
+		pair(i, j, 2, suggested_reason=h)
 
-	# Pass 3: amount + date only, unique candidate both ways -> suggestion only.
-	# Same date first, then the window: on poc two supplier rows of 50 (31/3 and
-	# 15/4) and one of our rows of 50 (15/4) were ambiguous within 45 days, but
-	# only one of them has the same day and month.
-	def amount_fits(a, b):
-		return (
-			a.get("amount") is not None
-			and b.get("amount") is not None
-			and abs(a["amount"] - b["amount"]) <= cfg["amount_tol"]
-		)
-
-	for window in (0, cfg["suggest_days"]):
-		for i, s in enumerate(S):
-			if i in used_s or s.get("amount") is None:
-				continue
-			cands = [
-				j
-				for j, o in enumerate(O)
-				if allowed(i, j) and amount_fits(s, o) and _window_days(s, o) <= window
-			]
-			if len(cands) != 1:
-				continue
-			j = cands[0]
-			back = [
-				k
-				for k, s2 in enumerate(S)
-				if k not in used_s and amount_fits(s2, O[j]) and _window_days(s2, O[j]) <= window
-			]
-			if back == [i]:
-				pair(i, j, 3, suggested_reason="amount_and_date_only")
+	# Pass 3: amount + date within a window, unique candidate both ways ->
+	# suggestion only. Same date first, then the window: on poc two supplier rows
+	# of 50 (31/3 and 15/4) and one of our rows of 50 (15/4) were ambiguous within
+	# 45 days, but only one of them has the same day and month.
+	amount_and_date(lambda s, o: 0, "amount_and_date_only")
+	amount_and_date(lambda s, o: _amount_only_window(s, o, cfg), "amount_and_date_only")
 
 	if period is None and cfg.get("limit_to_our_period"):
 		dates = [o["doc_date"] for o in O if o.get("doc_date")]

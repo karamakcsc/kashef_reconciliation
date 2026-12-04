@@ -423,6 +423,128 @@ class TestYearMisreads(unittest.TestCase):
 		self.assertGreaterEqual(res["counts"].get(match.MATCHED, 0), 10)
 
 
+TYPED = {**match.DEFAULT_CFG, "supplier_handwritten": False}
+
+
+def ledger_supplier(*rows):
+	"""Supplier lines from a debit/credit ledger: rows of (details, date, debit)."""
+	sheet = [LEDGER_HEADER]
+	balance = 0
+	for n, (details, day, debit) in enumerate(rows, 1):
+		balance -= debit
+		sheet.append([balance, 0, debit, None, details, None, day, n])
+	lines, _ = normalize.ledger_lines(sheet)
+	for i, line in enumerate(lines):
+		line["ref"] = f"s{i}"
+	return lines
+
+
+def sap(*rows):
+	"""Our lines: (reference, date, amount) as normalized from SAP FBL1N."""
+	return [
+		{
+			"ref": f"o{i}",
+			"invoice_no": normalize.parse_invoice(ref, r"^EIN0*(\d+)$"),
+			"doc_date": normalize.parse_date(day),
+			"amount": Decimal(str(amount)).quantize(normalize.Q3),
+		}
+		for i, (ref, day, amount) in enumerate(rows)
+	]
+
+
+def pairs_of(res):
+	return {
+		(it["s"]["invoice_no_raw"], it["o"]["ref"]): it for it in res["items"] if it["s"] and it["o"]
+	}
+
+
+class TestKRC28(unittest.TestCase):
+	"""KRC-2026-00028 on demo: a supplier's Excel ledger against SAP FBL1N."""
+
+	def test_amount_as_invoice_and_same_date_first(self):
+		# "١٩١.٤٠ف" (the amount typed as the number) and "٦٥ف" were crossed with
+		# EIN00057 and EIN00056; each has our row of the same amount on its date.
+		s = ledger_supplier(("١٩١.٤٠ف", "2025-04-24", 191.40), ("٦٥ف", "2025-05-25", 191.40))
+		self.assertIsNone(s[0]["invoice_no"])
+		self.assertEqual(s[0]["invoice_no_raw"], "١٩١.٤٠ف")
+		self.assertEqual(s[0]["check_flags"], ["invoice_is_amount"])
+		self.assertEqual(s[1]["invoice_no"], "65")
+		o = sap(("EIN00056", "2025-04-24", 191.40), ("EIN00057", "2025-05-25", 191.40))
+		res = match.reconcile(s, o, TYPED)
+		pairs = pairs_of(res)
+		self.assertEqual(set(pairs), {("١٩١.٤٠ف", "o0"), ("٦٥ف", "o1")})
+		for it in pairs.values():
+			self.assertEqual(it["result"], match.SUGGESTED)
+			self.assertIn("same_amount_and_date", it["reasons"])
+			self.assertTrue(it["needs_review"])
+		self.assertIn("invoice_is_amount", pairs[("١٩١.٤٠ف", "o0")]["reasons"])
+
+	def test_invoice_is_amount_rule(self):
+		self.assertTrue(normalize.invoice_is_amount("١٩١.٤٠ﻑ", Decimal("191.4")))  # presentation-form ف
+		self.assertTrue(normalize.invoice_is_amount("297,50", Decimal("-297.5")))
+		self.assertFalse(normalize.invoice_is_amount("١٩١.٤٠ف", Decimal("100")))  # not this line's amount
+		self.assertFalse(normalize.invoice_is_amount("٦٥ف", Decimal("65")))  # no decimals: a number
+		self.assertFalse(normalize.invoice_is_amount("12.5", Decimal("12.5")))  # one decimal only
+
+	def test_amount_alone_does_not_bridge_unrelated_numbers(self):
+		# 265 (30/8) and our 186 (26/7): same 191.40, 35 days, numbers unrelated.
+		s = ledger_supplier(("٢٦٥ف", "2025-08-30", 191.40))
+		o = sap(("EIN00186", "2025-07-26", 191.40))
+		res = match.reconcile(s, o, TYPED)
+		self.assertEqual(
+			sorted(it["result"] for it in res["items"]), sorted([match.ONLY_S, match.ONLY_O])
+		)
+
+	def test_prefixed_number_still_suggested(self):
+		# 285 and our 900285, same date: still a suggestion.
+		s = ledger_supplier(("٢٨٥ف", "2024-11-02", 42))
+		o = sap(("900285", "2024-11-02", 42))
+		(it,) = match.reconcile(s, o, TYPED)["items"]
+		self.assertEqual(it["result"], match.SUGGESTED)
+		self.assertTrue(it["needs_review"])
+
+	def test_repeated_number_pairs_on_number_and_amount(self):
+		# The supplier repeats 5: 5 · 60.00 on 13/5 and 5 · 247.50 on 21/7.
+		s = ledger_supplier(("٥", "2025-05-13", 60), ("٥ف", "2025-07-21", 247.5))
+		o = sap(("5", "2025-05-14", 60), ("0005", "2025-07-21", 247.5))
+		res = match.reconcile(s, o, TYPED)
+		pairs = pairs_of(res)
+		exact = pairs[("٥ف", "o1")]
+		self.assertEqual(exact["result"], match.MATCHED)
+		self.assertFalse(exact["needs_review"])
+		dated = pairs[("٥", "o0")]
+		self.assertEqual(dated["result"], match.DIFF)
+		self.assertEqual(dated["flags"], ["date"])
+		self.assertIn("duplicate", dated["reasons"])
+		self.assertTrue(dated["needs_review"])
+
+	def test_no_misread_hints_on_typed_files(self):
+		# Invoice 1: 4/2 on the supplier's Excel, 3/2 in SAP. A typed date is not
+		# a misread, so no digit_confusion; a handwritten one keeps the hint.
+		s = ledger_supplier(("١ف", "2025-02-04", 249.2))
+		o = sap(("0001", "2025-02-03", 249.2))
+		(typed,) = match.reconcile(s, o, TYPED)["items"]
+		self.assertEqual(typed["result"], match.DIFF)
+		self.assertEqual(typed["flags"], ["date"])
+		self.assertNotIn("digit_confusion", typed["reasons"])
+		(handwritten,) = match.reconcile(s, o)["items"]
+		self.assertIn("digit_confusion", handwritten["reasons"])
+
+	def test_pass2_refuses_when_another_row_is_closer(self):
+		# 65 and 56 are transposed, but another supplier row of the same amount
+		# is closer to our 56: no 65<->56 suggestion.
+		s = ledger_supplier(("٦٥ف", "2025-05-25", 100), ("٧٧٧ف", "2025-05-22", 100))
+		o = sap(("EIN00056", "2025-05-21", 100))
+		self.assertNotIn(("٦٥ف", "o0"), pairs_of(match.reconcile(s, o, TYPED)))
+
+	def test_pass2_ranks_candidates_by_date(self):
+		s = ledger_supplier(("٦٥ف", "2025-05-25", 100))
+		o = sap(("EIN00056", "2025-05-10", 100), ("EIN00056", "2025-05-23", 100))
+		pairs = pairs_of(match.reconcile(s, o, TYPED))
+		self.assertEqual(set(pairs), {("٦٥ف", "o1")})
+		self.assertEqual(pairs[("٦٥ف", "o1")]["result"], match.SUGGESTED)
+
+
 class TestPartyName(unittest.TestCase):
 	def test_letterhead_on_one_line(self):
 		letterhead = "سامر محمد الخطيب كافة اشغال الالمنيوم - مطابخ الالمنيوم - شبابيك ابواب - اباجورات - ستائر معدنية حي المثال - خلف المسجد الكبير - خلوي 0790000000"

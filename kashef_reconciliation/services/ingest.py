@@ -521,6 +521,8 @@ def _store_lines(st, lines, written_total=None, check=None, balance_breaks=(), s
 			flags.append("year_implausible")
 		if i in balance_breaks:
 			flags.append("balance_break")
+		# Flags normalize already raised on the line (invoice_is_amount).
+		flags += [f for f in (l.get("check_flags") or []) if f not in flags]
 		row = st.append(
 			"lines",
 			{

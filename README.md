@@ -91,8 +91,12 @@ never downloads them: if one isn't in the bench, `install-app` stops with
   - Switching to another model (e.g. a Claude reader) is a settings change
     only.
 - **Matching:** amount tolerance (default 0.005), date tolerance (0 days),
-  suggestion window (45 days), plausible age of a date (730 days), limit to our
-  books' period, confusable digit pairs, find-open window (30 days).
+  suggestion window (45 days), amount-only window (7 days: the most a pairing
+  on amount and date alone may bridge when the two invoice numbers differ and
+  are unrelated), plausible age of a date (730 days), limit to our books'
+  period, confusable digit pairs, find-open window (30 days). The misread hints
+  (a digit or two swapped in a date or amount, a moved decimal point) are shown
+  only when the supplier statement is a photo or PDF.
 
 ### Statement formats
 

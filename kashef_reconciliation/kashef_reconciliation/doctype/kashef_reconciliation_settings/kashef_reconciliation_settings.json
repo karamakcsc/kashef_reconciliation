@@ -19,6 +19,7 @@
   "amount_tolerance",
   "date_tolerance_days",
   "suggest_window_days",
+  "amount_only_window_days",
   "column_break_m1",
   "year_window_days",
   "limit_to_our_period",
@@ -116,6 +117,13 @@
    "default": "45"
   },
   {
+   "fieldname": "amount_only_window_days",
+   "fieldtype": "Int",
+   "label": "Amount-Only Window (days)",
+   "default": "7",
+   "description": "Largest date difference for pairing on amount and date alone when both lines carry a different, unrelated invoice number. If either line has no usable number, the Suggestion Window applies."
+  },
+  {
    "fieldname": "column_break_m1",
    "fieldtype": "Column Break"
   },
@@ -148,7 +156,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-04 16:40:00.000000",
+ "modified": "2026-12-05 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Reconciliation Settings",

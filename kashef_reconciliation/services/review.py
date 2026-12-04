@@ -30,18 +30,31 @@ def _statement(name, user):
 	return permissions.get_doc(STATEMENT, name, "read", user) if name else None
 
 
+MATCH_FLAGS = ("year_implausible", "balance_break", "amount_missing", "invoice_is_amount")
+
+
 def _line_dict(line):
 	flags = [f for f in (line.check_flags or "").split(",") if f]
-	return {
+	d = {
 		"ref": line.name,
 		"line_no": line.line_no,
 		"invoice_no": line.invoice_no or None,
+		"invoice_no_raw": line.invoice_no_raw,
 		"doc_date": getdate(line.doc_date) if line.doc_date else None,
 		"amount": None if "amount_missing" in flags else Decimal(str(line.amount)).quantize(normalize.Q3),
 		"struck": bool(line.struck),
-		"check_flags": [f for f in flags if f in ("year_implausible", "balance_break", "amount_missing")],
+		"check_flags": [f for f in flags if f in MATCH_FLAGS],
 		"unit_label": line.unit_label,
 	}
+	if "invoice_is_amount" in d["check_flags"]:
+		d["invoice_no"] = None
+	elif "invoice_no" not in json.loads(line.original_values or "{}"):
+		# Lines read before invoice_is_amount existed (KRC-2026-00028 holds
+		# "١٩١.٤٠ف" as invoice no. 19140) get the same treatment at matching time;
+		# the stored line changes only when the file is read again. A person's
+		# correction of the invoice no. is never overridden.
+		normalize.drop_amount_invoice(d)
+	return d
 
 
 def run_matching(user, name, rec=None):
@@ -62,6 +75,9 @@ def run_matching(user, name, rec=None):
 		return rec
 
 	cfg = settings.match_cfg()
+	# The misread hints are for handwriting: an Excel statement's typed dates
+	# and amounts are not misread (see match.hints).
+	cfg["supplier_handwritten"] = s_st.source_type == "Image/PDF"
 	period = (getdate(rec.period_from), getdate(rec.period_to)) if rec.period_from and rec.period_to else None
 	rejected = json.loads(rec.rejected_pairs or "[]")
 	exclusions = {e["ref"]: e for e in _exclusions(rec)}
@@ -511,6 +527,10 @@ def _apply_correction(st, line, new, user):
 		if field == "amount":
 			line.amount = float(value)
 			flags = [f for f in flags if f != "amount_missing"]
+		elif field == "invoice_no":
+			line.set(field, value)
+			# A person wrote the number: the cell no longer holds the amount.
+			flags = [f for f in flags if f != "invoice_is_amount"]
 		else:
 			line.set(field, value)
 		if field == "doc_date":

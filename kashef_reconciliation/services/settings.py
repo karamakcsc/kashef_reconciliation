@@ -53,6 +53,9 @@ def match_cfg():
 		"amount_tol": Decimal(str(s.amount_tolerance if s.amount_tolerance is not None else 0.005)),
 		"date_tol_days": s.date_tolerance_days or 0,
 		"suggest_days": s.suggest_window_days or 45,
+		"amount_only_window_days": s.amount_only_window_days
+		if s.amount_only_window_days is not None
+		else 7,
 		"confusables": match.parse_confusables(s.confusable_digit_pairs),
 		"limit_to_our_period": bool(s.limit_to_our_period),
 	}

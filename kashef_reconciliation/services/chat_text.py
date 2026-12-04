@@ -114,6 +114,14 @@ REASONS = {
 		"رقم الفاتورة مكرر في الكشف، تحقق من القراءة",
 	),
 	"amount_and_date_only": ("Paired by amount and date only", "مقترنة بالمبلغ والتاريخ فقط"),
+	"same_amount_and_date": (
+		"Same amount and same date, invoice no. differs",
+		"نفس المبلغ ونفس التاريخ، ورقم الفاتورة مختلف",
+	),
+	"invoice_is_amount": (
+		"The invoice no. cell holds the amount, not a number",
+		"خانة رقم الفاتورة فيها المبلغ وليس رقماً",
+	),
 	"balance_break": ("Running balance breaks here", "الرصيد الجاري لا يتسلسل هنا"),
 	"amount_missing": ("Amount not readable", "المبلغ غير مقروء"),
 }
