@@ -198,6 +198,10 @@ frappe.ui.form.on("Kashef Statement Line", {
 			? $wrapper.find(".grid-form-body").first()
 			: $wrapper;
 		const $bar = $('<div class="kashef-row-actions mb-3"></div>').prependTo($target);
+		const line = locals[cdt][cdn];
+		if (line.crop_url && !line.__islocal) {
+			$(line_crop_html(frm.doc.name, cdn)).appendTo($bar);
+		}
 		$('<button type="button" class="btn btn-xs btn-default"></button>')
 			.text(__("View Source Page"))
 			.on("click", () =>
@@ -218,6 +222,20 @@ frappe.ui.form.on("Kashef Statement Line", {
 			.appendTo($bar);
 	},
 });
+
+// The page around a line (services/crops.py): approximate, so it says so.
+function line_crop_html(statement, line) {
+	const url =
+		"/api/method/kashef_reconciliation.api.line_crop?" +
+		$.param({ statement: statement, line: line });
+	return `<div class="kashef-line-crop mb-2">
+		<div class="text-muted small mb-1">${__(
+			"Approximate crop of the page: the line is near the middle."
+		)}</div>
+		<img src="${url}" style="max-width:100%;border:1px solid var(--border-color)"
+			onerror="this.closest('.kashef-line-crop').remove()">
+	</div>`;
+}
 
 function decorate(frm) {
 	const grid = frm.fields_dict.lines && frm.fields_dict.lines.grid;

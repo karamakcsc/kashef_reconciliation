@@ -118,6 +118,23 @@ frappe.ui.form.on("Kashef Reconciliation Item", {
 
 		$wrapper.find(".kashef-row-details").remove();
 		$(row_details_html(frm, row)).insertAfter($bar);
+		// The handwriting next to the values (services/crops.py); removed when
+		// the line has no crop (a spreadsheet row, or read before crops existed).
+		$wrapper.find(".kashef-line-crop").remove();
+		if (row.supplier_line_ref && frm.doc.supplier_statement) {
+			const url =
+				"/api/method/" +
+				API +
+				"line_crop?" +
+				$.param({ statement: frm.doc.supplier_statement, line: row.supplier_line_ref });
+			$(`<div class="kashef-line-crop mb-3">
+				<div class="text-muted small mb-1">${__(
+					"Supplier statement, approximate crop: the line is near the middle."
+				)}</div>
+				<img src="${url}" style="max-width:100%;border:1px solid var(--border-color)"
+					onerror="this.closest('.kashef-line-crop').remove()">
+			</div>`).insertAfter($bar);
+		}
 
 		// Every action closes the row form first. On poc, Confirm left the form
 		// open while the "Needs Review" filter hid its (now decided) row, so the
