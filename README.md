@@ -246,6 +246,7 @@ never reaches the files.
 ```bash
 cd apps/kashef_reconciliation
 ../../env/bin/python -m unittest kashef_reconciliation.tests.test_normalize_match -v   # no site needed
+../../env/bin/python -m unittest kashef_reconciliation.tests.test_eval -v              # no site needed
 bench --site <site> execute kashef_reconciliation.tests.integration_checks.run       # rolled back
 ```
 
@@ -260,6 +261,41 @@ them:
 cd apps/kashef_reconciliation
 KASHEF_RECON_FIXTURES=local_samples ../../env/bin/python -m unittest kashef_reconciliation.tests.test_normalize_match
 ```
+
+## Reading evaluation
+
+`kashef_reconciliation/tools_eval.py` measures a reader setup against a
+statement whose true lines are known. Each sample is a folder in
+`local_samples/<sample>/` holding `statement.<ext>` and `ground_truth.json`
+(rows of page, invoice_no, date, amount and annotation, plus `expected_total`
+and `written_totals`). The ground truth is only for measuring: nothing in
+`services/` reads it.
+
+```python
+# bench --site <site> console
+from kashef_reconciliation import tools_eval
+tools_eval.score_statement("KST-...", "<sample>")   # the stored reading, no API call
+tools_eval.run("<sample>")                          # current settings, fresh API calls (pages x readers)
+tools_eval.run("<sample>", setups=[{"label": "x", "primary": {"provider": "<row>", "model": "...", "mode": "split"},
+                                    "second": None}])
+```
+
+The **silent error** count matters most. A silent error is a wrong or invented
+line with no flag of any kind, so a reviewer would trust it. A flag here means
+an uncertain cell, a check flag, a struck line, or the second reader
+disagreeing. Next to it the tool reports:
+
+- wrong lines, and how many of them were flagged
+- missing and extra lines
+- fully correct lines, and how many of them were flagged anyway (review load)
+- accuracy per field
+- the sum of the amounts read, against the expected total
+- time, tokens and an approximate cost
+
+Providers return only a token total, so the cost estimates the output share
+from the JSON returned. Results are saved under `local_samples/<sample>/results/`.
+`tests/test_eval.py` checks the scorer on an anonymized reading in
+`tests/fixtures/handwritten_3p/`.
 
 ## License
 

@@ -1,0 +1,250 @@
+{
+ "note": "Anonymized: invoice numbers, dates and amounts only. Measurement only, never read by services/.",
+ "expected_total": "17270",
+ "written_totals": [
+  {
+   "page": 2,
+   "value": "10088"
+  },
+  {
+   "page": 2,
+   "value": "15400"
+  }
+ ],
+ "rows": [
+  {
+   "page": 1,
+   "invoice_no": "77",
+   "date": "2026-03-10",
+   "amount": "300"
+  },
+  {
+   "page": 1,
+   "invoice_no": "9",
+   "date": "2025-08-20",
+   "amount": "250"
+  },
+  {
+   "page": 1,
+   "invoice_no": "17",
+   "date": "2025-08-22",
+   "amount": "150"
+  },
+  {
+   "page": 1,
+   "invoice_no": "21",
+   "date": "2025-08-23",
+   "amount": "150"
+  },
+  {
+   "page": 1,
+   "invoice_no": "22",
+   "date": "2025-08-23",
+   "amount": "30"
+  },
+  {
+   "page": 1,
+   "invoice_no": "82",
+   "date": "2025-08-10",
+   "amount": "470"
+  },
+  {
+   "page": 1,
+   "invoice_no": "86",
+   "date": "2026-03-17",
+   "amount": "250"
+  },
+  {
+   "page": 1,
+   "invoice_no": "94",
+   "date": "2026-03-30",
+   "amount": "1500"
+  },
+  {
+   "page": 1,
+   "invoice_no": "95",
+   "date": "2026-03-30",
+   "amount": "400"
+  },
+  {
+   "page": 1,
+   "invoice_no": "96",
+   "date": "2026-03-30",
+   "amount": "700"
+  },
+  {
+   "page": 1,
+   "invoice_no": "98",
+   "date": "2026-03-30",
+   "amount": "700"
+  },
+  {
+   "page": 1,
+   "invoice_no": "100",
+   "date": "2026-03-31",
+   "amount": "700"
+  },
+  {
+   "page": 1,
+   "invoice_no": "105",
+   "date": "2026-04-12",
+   "amount": "400"
+  },
+  {
+   "page": 1,
+   "invoice_no": "106",
+   "date": "2026-04-21",
+   "amount": "400"
+  },
+  {
+   "page": 1,
+   "invoice_no": "107",
+   "date": "2026-04-16",
+   "amount": "480"
+  },
+  {
+   "page": 1,
+   "invoice_no": "110",
+   "date": "2026-04-26",
+   "amount": "700"
+  },
+  {
+   "page": 1,
+   "invoice_no": "112",
+   "date": "2026-04-26",
+   "amount": "300"
+  },
+  {
+   "page": 1,
+   "invoice_no": "114",
+   "date": "2026-04-27",
+   "amount": "250"
+  },
+  {
+   "page": 1,
+   "invoice_no": "115",
+   "date": "2026-04-28",
+   "amount": "150"
+  },
+  {
+   "page": 2,
+   "invoice_no": "116",
+   "date": "2026-04-16",
+   "amount": "480"
+  },
+  {
+   "page": 2,
+   "invoice_no": "117",
+   "date": "2026-05-02",
+   "amount": "400"
+  },
+  {
+   "page": 3,
+   "invoice_no": "119",
+   "date": "2026-05-16",
+   "amount": "300"
+  },
+  {
+   "page": 3,
+   "invoice_no": "120",
+   "date": "2026-05-16",
+   "amount": "300"
+  },
+  {
+   "page": 3,
+   "invoice_no": "121",
+   "date": "2026-05-16",
+   "amount": "200"
+  },
+  {
+   "page": 3,
+   "invoice_no": "122",
+   "date": "2026-05-18",
+   "amount": "480"
+  },
+  {
+   "page": 3,
+   "invoice_no": "123",
+   "date": "2026-05-18",
+   "amount": "200"
+  },
+  {
+   "page": 3,
+   "invoice_no": "124",
+   "date": "2026-05-18",
+   "amount": "200"
+  },
+  {
+   "page": 3,
+   "invoice_no": "125",
+   "date": "2026-05-18",
+   "amount": "1500"
+  },
+  {
+   "page": 3,
+   "invoice_no": "126",
+   "date": "2026-05-18",
+   "amount": "700"
+  },
+  {
+   "page": 3,
+   "invoice_no": "127",
+   "date": "2026-03-22",
+   "amount": "300"
+  },
+  {
+   "page": 3,
+   "invoice_no": "128",
+   "date": "2026-04-16",
+   "amount": "300"
+  },
+  {
+   "page": 3,
+   "invoice_no": "129",
+   "date": "2026-03-25",
+   "amount": "450"
+  },
+  {
+   "page": 3,
+   "invoice_no": "130",
+   "date": "2026-03-26",
+   "amount": "490"
+  },
+  {
+   "page": 3,
+   "invoice_no": "131",
+   "date": "2026-04-05",
+   "amount": "410"
+  },
+  {
+   "page": 3,
+   "invoice_no": "132",
+   "date": "2026-04-08",
+   "amount": "450"
+  },
+  {
+   "page": 3,
+   "invoice_no": "133",
+   "date": "2026-04-09",
+   "amount": "450"
+  },
+  {
+   "page": 3,
+   "invoice_no": "134",
+   "date": "2026-04-14",
+   "amount": "480"
+  },
+  {
+   "page": 3,
+   "invoice_no": "135",
+   "date": "2026-04-15",
+   "amount": "420"
+  },
+  {
+   "page": 3,
+   "invoice_no": "136",
+   "date": "2026-06-02",
+   "amount": "480"
+  }
+ ]
+}

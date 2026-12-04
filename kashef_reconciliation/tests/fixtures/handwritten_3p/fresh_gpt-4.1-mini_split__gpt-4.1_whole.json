@@ -1,0 +1,1720 @@
+{
+ "primary": [
+  {
+   "page": 1,
+   "parts": 2,
+   "output": {
+    "header": {},
+    "columns_raw": [
+     "invoice",
+     "date",
+     "amount"
+    ],
+    "rows": [
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "77",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "10/3/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "3000 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "9",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "10/8/2025",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "250 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "17",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "24/8/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "150 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "21",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "23/8/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "150 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "22",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "23/8/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "300 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "84",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "10/8/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "470 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "86",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "17/3/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "250 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "94",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "30/3/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "150 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "95",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "30/3/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "400 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "96",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "30/3/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "700 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "98",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "30/3/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "700 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "100",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "31/3/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "700 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "105",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "14/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "400 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "106",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "21/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "400 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "107",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "16/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "480 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "110",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "26/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "700 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "112",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "26/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "300 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "114",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "27/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "250 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "115",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "28/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "150 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     }
+    ],
+    "written_totals": []
+   }
+  },
+  {
+   "page": 2,
+   "parts": 2,
+   "output": {
+    "header": {},
+    "columns_raw": [
+     "invoice",
+     "date",
+     "amount"
+    ],
+    "rows": [
+     {
+      "cells": [
+       {
+        "column": "amount",
+        "value": "١١٦",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٤/١٦",
+        "uncertain": false
+       },
+       {
+        "column": "invoice",
+        "value": "٤٨٠ دينار",
+        "uncertain": true
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "amount",
+        "value": "١١٧",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٥/٨",
+        "uncertain": false
+       },
+       {
+        "column": "invoice",
+        "value": "٤٦٠ دينار",
+        "uncertain": true
+       }
+      ],
+      "struck": false
+     }
+    ],
+    "written_totals": [
+     {
+      "label": "",
+      "value_raw": "٩٤٠"
+     }
+    ]
+   }
+  },
+  {
+   "page": 3,
+   "parts": 2,
+   "output": {
+    "header": {},
+    "columns_raw": [
+     "invoice",
+     "date",
+     "amount"
+    ],
+    "rows": [
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١١٩",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٦",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٠",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٦",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢١",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٦",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٢",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٨",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٨٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٣",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٨",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٥٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٤",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٨",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٥٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٥",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٨",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "١٥٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٦",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٥/١٨",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٧٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٧",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٣/٢٤",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٢٨",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٤/١٦",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٥٩",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٣/٢٥",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٥٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٣٠",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٣/٢٦",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٩٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٣١",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٤/٠٥",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٦٠ دينار",
+        "uncertain": true
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٣٤",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٤/٠٨",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٥٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٣٣",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٤/٠٩",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٥٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٣٤",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٤/١٤",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٨٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٣٥",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٢/١٥",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٤٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٣٦",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "٢٠٢٦/٠٦/٠٢",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٨٠ دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     }
+    ],
+    "written_totals": []
+   }
+  }
+ ],
+ "second": [
+  {
+   "page": 1,
+   "parts": 1,
+   "output": {
+    "header": {},
+    "columns_raw": [
+     "invoice",
+     "date",
+     "amount"
+    ],
+    "rows": [
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٧٧",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٧٨",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٢٥٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٩",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2025/4/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "مدفوع",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٧",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2025/4/8",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "مدفوع",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٨",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2025/4/8",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "١٥٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٢١",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2025/4/8",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "١٥٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٢٢",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2025/4/8",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٨٢",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٧٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٨٣",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٥٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٩٤",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "١٥٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٩٥",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٤٨٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٩٧",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٧٨٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "٩٨",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٧٨٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٠٠",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٧٨٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٠٢",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "١٠٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٠٥",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "١٠٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٠٦",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٨٨٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١٠٧",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٨٨٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١١٠",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/3",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٣٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١١٤",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/28",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "٥٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "١١٥",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/28",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "١٥٠٠",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     }
+    ],
+    "written_totals": [
+     {
+      "label": "",
+      "value_raw": "١٩٨٧٠"
+     }
+    ]
+   }
+  },
+  {
+   "page": 2,
+   "parts": 1,
+   "output": {
+    "header": {},
+    "columns_raw": [
+     "invoice",
+     "date",
+     "amount"
+    ],
+    "rows": [
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "117",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "16/4/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "480",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "117",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "6/5/2026",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "400",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     }
+    ],
+    "written_totals": [
+     {
+      "label": "",
+      "value_raw": "880"
+     },
+     {
+      "label": "",
+      "value_raw": "1000.00"
+     }
+    ]
+   }
+  },
+  {
+   "page": 3,
+   "parts": 1,
+   "output": {
+    "header": {},
+    "columns_raw": [
+     "invoice",
+     "date",
+     "amount"
+    ],
+    "rows": [
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "119",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/16",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "110 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "120",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/17",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "30 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "121",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/17",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "60 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "122",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/18",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "48 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "123",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/18",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "60 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "124",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/18",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "60 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "125",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/18",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "100 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "126",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/5/18",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "70 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "127",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/22",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "38 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "128",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/16",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "30 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "129",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/16",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "50 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "130",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/3/6",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "48 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "131",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/5",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "45 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "132",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/8",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "45 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "133",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/9",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "45 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "134",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/9",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "48 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "135",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/4/15",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "40 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     },
+     {
+      "cells": [
+       {
+        "column": "invoice",
+        "value": "136",
+        "uncertain": false
+       },
+       {
+        "column": "date",
+        "value": "2026/6/4",
+        "uncertain": false
+       },
+       {
+        "column": "amount",
+        "value": "48 دينار",
+        "uncertain": false
+       }
+      ],
+      "struck": false
+     }
+    ],
+    "written_totals": [
+     {
+      "label": "",
+      "value_raw": "990 دينار"
+     }
+    ]
+   }
+  }
+ ]
+}
