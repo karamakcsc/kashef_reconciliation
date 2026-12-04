@@ -104,7 +104,7 @@
    "label": "Consensus Mode",
    "options": "Off\nSecond only\nTie-break",
    "default": "Second only",
-   "description": "Second only: the second reading (if enabled above) only highlights cells where it differs. Tie-break: a third reader also reads every page; per field the value two readers agree on is used, and a line where the readers don't all agree gets the readers_disagree flag and stays in review. Off: no second reading."
+   "description": "Second only: the second reading (if enabled above) only highlights cells where it differs. Tie-break: a third reader also reads every page; per field the value two readers agree on is used, and a line where the readers don't all agree gets the readers_disagree flag and goes to review unless it matches our books exactly. Off: no second reading."
   },
   {
    "fieldname": "third_reader_provider",

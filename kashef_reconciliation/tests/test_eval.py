@@ -220,3 +220,26 @@ class TestConsensus(unittest.TestCase):
 		p, s, t = [L("1", "2026-01-01", 500)], [L("1", "2026-01-01", 500)], [L("1", "2026-01-01", 200)]
 		lines, disagree, _ = normalize.consensus(p, s, t)
 		self.assertEqual((lines[0]["amount"], disagree), (normalize.parse_amount("500"), {0}))
+
+
+class TestDoubtsOnExactMatch(unittest.TestCase):
+	"""An exact three-field match with our books confirms the reading: reading
+	doubts are shown but don't force review, except duplicate_from_reading."""
+
+	def pair(self, flags):
+		from kashef_reconciliation.services import match
+
+		s = [{**L("94", "2026-03-30", 1500), "ref": "s1", "check_flags": flags}]
+		o = [{**L("94", "2026-03-30", 1500), "ref": "o1"}]
+		(it,) = match.reconcile(s, o)["items"]
+		return it
+
+	def test_reading_doubts_are_information(self):
+		for flag in ("amount_outlier", "sequence_break", "readers_disagree", "value_outside_column"):
+			it = self.pair([flag])
+			self.assertEqual((it["result"], it["needs_review"]), ("Matched", False), flag)
+			self.assertIn(flag, it["reasons"])
+
+	def test_duplicate_and_failed_checks_still_force_review(self):
+		for flag in ("duplicate_from_reading", "year_implausible", "invoice_is_amount"):
+			self.assertTrue(self.pair([flag])["needs_review"], flag)

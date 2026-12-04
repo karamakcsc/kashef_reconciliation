@@ -81,8 +81,18 @@ and re-checked on the 12 Phase 0 readings. Numbers: "Reading evaluation" below.
   a digit with `uncertain: false`, and a second model may misread it the same
   way. These checks compare a line with its neighbours and the statement,
   the way a person scanning the page notices that something is off. A check
-  never changes a value. Every doubt is in `review.MATCH_FLAGS`, so the line
-  stays in review even when it matches our books exactly. A correction of a
+  never changes a value. Every doubt is in `review.MATCH_FLAGS` and sends a
+  non-exact pair to review. On a pair that matches our books exactly on
+  invoice no. + date + amount, the doubts are shown as information only
+  (`match.INFO_ON_EXACT_MATCH`), because our books confirm the reading
+  independently. The same holds for the second reader disagreeing,
+  `readers_disagree`, `uncertain` and `value_outside_column`. Only
+  `duplicate_from_reading` still forces review there: the same invoice no.
+  read twice means one of the lines is really another invoice. Measured on
+  2026-12-05 on the 12 Phase 0 readings: automatic acceptance on the best
+  reading went from 11 to 13 of 22, correct lines held only by a doubt went
+  from 2 to 0, and still no wrong line was accepted on any reading (12 Phase 0
+  readings and 14 of the 3-page statement). A correction of a
   field clears the doubts about that field (`FIELD_CHECKS`). The checks:
   - `amount_outlier`: the amount is ≥ 5× or ≤ 1/5 of the statement's median.
   - `sequence_break`: across all pages, when the invoice numbers mostly
@@ -136,7 +146,8 @@ and re-checked on the 12 Phase 0 readings. Numbers: "Reading evaluation" below.
   - **Tie-break.** A third reader reads every page, by default in zoomed
     strips. Per field, the value two readers agree on wins; with no
     majority, the primary's value stays (`normalize.consensus`). A line where
-    the three don't all agree gets `readers_disagree` and stays in review.
+    the three don't all agree gets `readers_disagree` and goes to review,
+    unless it matches our books exactly.
     The votes are kept in `second_read_json`.
 
   Per-line crops were tried first. Rows could not be found reliably with
@@ -170,7 +181,8 @@ Findings:
   remains is a digit misread that looks right in place: 200→500, 700→750,
   a day 12→14. No single-reader check can see those.
 - **Tie-break had no silent error in 5 of 5 readings.** But the OpenAI
-  readers rarely agree all three, so nearly every line stays in review.
+  readers rarely agree all three, so nearly every line not matched exactly
+  goes to review.
   It is not a default until a stronger independent reader (Claude) is
   measured.
 - **A second reader in split mode still let one wrong line through** (30
@@ -518,7 +530,9 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
 
 ## Known limits
 
-- Debit/credit ledgers are read as spreadsheets only (not from photos); no one-to-many matching, and no ERPNext
+- Debit/credit ledgers are read as spreadsheets only. Reading one from a photo
+  is deferred until there is a real sample to build and measure it on
+  (decided 2026-12-05); no one-to-many matching, and no ERPNext
   source for our books (modelled, not built).
 - PDFs are read as images (up to 15 pages) unless `use_pdf_text_layer` is on;
   CSV and DOCX statements aren't read.

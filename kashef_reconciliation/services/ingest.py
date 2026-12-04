@@ -442,7 +442,7 @@ def _lines_from_raw(user, st):
 	)
 	if second and raw.get("third"):
 		# Tie-break: the value two of three readers agree on; lines where they
-		# don't all agree stay in review (readers_disagree).
+		# don't all agree get readers_disagree (review unless matched exactly).
 		lines, disagree, votes = normalize.consensus(lines, second["lines"], lines_of(raw["third"])[0])
 		for i in disagree:
 			lines[i]["check_flags"] = [*(lines[i].get("check_flags") or []), "readers_disagree"]

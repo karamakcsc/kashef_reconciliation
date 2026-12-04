@@ -377,7 +377,8 @@ def consensus(primary, second, third):
 	Returns (lines, disagree, votes):
 	  lines     copies of the primary lines with the winning values
 	  disagree  indexes where the three readers did not all agree on every
-	            field: these lines get "readers_disagree" and stay in review
+	            field: these lines get "readers_disagree" (review unless
+	            our books match them exactly, match.INFO_ON_EXACT_MATCH)
 	  votes     {index: {field: [primary, second, third]}} for the reviewer
 	The raw values stay the primary's, so a reviewer sees what it read."""
 	s_vals = second_read_values(primary, second)

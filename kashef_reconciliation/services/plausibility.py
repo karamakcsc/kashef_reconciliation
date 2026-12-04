@@ -6,7 +6,8 @@ and a second model may misread it the same way. These checks need no second
 reading: each one compares a line with its neighbours on the same page or with
 the statement, the way a person scanning the page would notice that something
 is off. A check only raises a doubt. It never changes a value, and a line
-with a doubt stays needs_review (review.MATCH_FLAGS).
+with a doubt goes to review (review.MATCH_FLAGS) unless our books match it
+exactly, where it is shown as information (match.INFO_ON_EXACT_MATCH).
 
 Each check is general (no supplier, layout or file knowledge) and is measured
 on its own with tools_eval (see DESIGN_NOTES "Plausibility checks").

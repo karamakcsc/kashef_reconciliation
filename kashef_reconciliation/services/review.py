@@ -38,8 +38,9 @@ def _statement(name, user):
 	return permissions.get_doc(STATEMENT, name, "read", user) if name else None
 
 
-# Flags that keep a line in review even when it matches our books exactly:
-# failed checks, and every plausibility doubt on an image reading.
+# Flags carried into matching. They send a pair to review; on an exact match
+# only those outside match.INFO_ON_EXACT_MATCH do (failed checks and
+# duplicate_from_reading).
 MATCH_FLAGS = (
 	"year_implausible",
 	"balance_break",

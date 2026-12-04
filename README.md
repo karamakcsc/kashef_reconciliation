@@ -95,7 +95,7 @@ never downloads them: if one isn't in the bench, `install-app` stops with
   - `Tie-break` adds a **third reader** (provider, model override, image mode,
     default `strips`) that reads every page. Per field, the value two readers
     agree on is used. A line where they don't all agree is flagged "readers
-    disagree" and stays in review.
+    disagree" and goes to review, unless it matches our books exactly.
   - `Off`: no second reading.
 - **Image preprocessing** (off by default; it made amounts worse on the first
   real sample): contrast, deskew, crop to the written area, and strip cuts
@@ -111,7 +111,10 @@ never downloads them: if one isn't in the bench, `install-app` stops with
   - a date after the statement's own date;
   - invoice no. and amount swapped.
 
-  A flagged line always goes to review. A correction of the field clears its
+  A flagged line goes to review. The exception is a line that matches our
+  books exactly on invoice no., date and amount: there the flag is shown to
+  the reviewer as information only. "Invoice no. read twice" is the one flag
+  that still sends such a line to review. A correction of the field clears its
   flags.
 - **Matching:** amount tolerance (default 0.005), date tolerance (0 days),
   suggestion window (45 days), amount-only window (7 days: the most a pairing
@@ -258,7 +261,8 @@ never reaches the files.
 
 - Debit/credit/balance ledgers (مدين / دائن / رصيد) are read from spreadsheets
   (amount = debit − credit, copies skipped, sections checked), not from
-  photos yet.
+  photos. Reading them from a photo waits for a real sample to build and
+  measure it on.
 - No one-to-many matching (one payment against a clearing group of invoices).
 - "Our books from ERPNext" is modelled (`our_source = ERPNext`) but not built.
 - PDFs are read as images (up to 15 pages) unless "Read PDF text layer" is on.

@@ -16,7 +16,20 @@ import hashlib
 import json
 from decimal import Decimal
 
+from kashef_reconciliation.services import plausibility
 from kashef_reconciliation.services.normalize import with_year
+
+# Doubts about how a line was READ. A pair that matches our books exactly on
+# invoice no. + date + amount is an independent confirmation of the reading,
+# so on such a pair these are shown to the reviewer but don't force review:
+# the second reader disagreeing, a value outside its column, and every
+# plausibility doubt except duplicate_from_reading (the same invoice no. read
+# twice means one of the two lines is really another invoice). Failed checks
+# (year_implausible, amount_missing, balance_break, invoice_is_amount) still
+# force review.
+INFO_ON_EXACT_MATCH = frozenset(
+	{*plausibility.CHECKS, "readers_disagree", "value_outside_column"} - {"duplicate_from_reading"}
+)
 
 DEFAULT_CFG = {
 	"amount_tol": Decimal("0.005"),
@@ -251,9 +264,12 @@ def reconcile(S, O, cfg=None, rejected_pairs=(), period=None, excluded=()):
 				"s": s,
 				"o": o,
 				# Phase 0 review policy: exact 3-field match and no failed check, else
-				# review. force_review: a pairing by a later pass is reviewed even if
-				# its values happen to agree within tolerance.
-				"needs_review": result != MATCHED or bool(s.get("check_flags")) or force_review,
+				# review (reading doubts don't count on an exact match:
+				# INFO_ON_EXACT_MATCH). force_review: a pairing by a later pass is
+				# reviewed even if its values happen to agree within tolerance.
+				"needs_review": result != MATCHED
+				or force_review
+				or any(f not in INFO_ON_EXACT_MATCH for f in s.get("check_flags") or []),
 			}
 		)
 		used_s.add(i)
