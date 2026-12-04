@@ -119,6 +119,8 @@ def warnings(ours, theirs, same_number_pairs=None):
 		out.append(
 			{
 				"code": "no_overlap",
+				"ours": list(o_dates),
+				"supplier": list(s_dates),
 				"same_number_pairs": same_number_pairs,
 				"smaller": smaller,
 				"ours_numbers": ours["numbers"],

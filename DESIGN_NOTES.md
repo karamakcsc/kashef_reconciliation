@@ -597,3 +597,52 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
 - Claude reader evaluation on several real statements; then a settings change.
 - The rich summary card and side review panel in Kashef chat.
 - Bulk actions beyond Fix Year, and per-line image crops.
+
+### Claude as reader: measurement (2026-12-05)
+
+Sample: handwritten_pdf_3p (3 pages, 39 rows), prompt v2c, plausibility
+checks on, 2 independent readings per setup, 36 API calls.
+- Rows "silent (policy)" and "correct flagged (policy)" are as in tools_eval.
+- Accuracy is invoice no. / date / amount.
+- Time is per 3-page statement.
+- Cost is a tools_eval.PRICES estimate, and for Claude a lower bound (thinking
+  tokens are counted at the input price).
+
+| setup | reading | silent (policy) | correct flagged (policy) | accuracy | s | ~USD |
+|---|---|---|---|---|---|---|
+| Sonnet 5.5 split alone | #1 | 0 (1) | 8 (6) | 1.0/0.974/1.0 | 31 | 0.107 |
+| | #2 | **1** (1) | 6 (6) | 1.0/0.974/1.0 | 33 | 0.109 |
+| Sonnet 5.5 whole alone | #1 | **2** (2) | 13 (6) | 1.0/0.974/0.974 | 31 | 0.093 |
+| | #2 | **2** (2) | 11 (6) | 1.0/0.974/0.974 | 29 | 0.093 |
+| Sonnet split + gpt-4.1-mini split (second) | #1 | 0 (1) | 19 (6) | 1.0/0.974/1.0 | 61 | 0.124 |
+| | #2 | 0 (1) | 18 (6) | 1.0/0.974/1.0 | 67 | 0.126 |
+| gpt-4.1-mini split + gpt-4.1 whole + Sonnet strips (tie-break) | #1 | 0 (0) | 20 (20) | 0.974/0.795/0.795 | 80 | 0.190 |
+| | #2 | 0 (0) | 20 (20) | 0.974/0.795/0.795 | 87 | 0.186 |
+| Opus 5.5 split alone | #1 | 0 (0) | 6 (6) | 1.0/1.0/1.0 | 29 | 0.206 |
+| | #2 | 0 (0) | 9 (6) | 1.0/1.0/1.0 | 32 | 0.209 |
+| gpt-4.1-mini split alone (reference) | #1 | 5 (5) | 2 (2) | 0.923/0.769/0.795 | 30 | 0.017 |
+| | #2 | 5 (5) | 2 (2) | 0.923/0.769/0.795 | 34 | 0.017 |
+
+Errors left with Claude:
+- Sonnet, every reading: one cell, invoice 9 on page 1. The date
+  2025-08-20 was read as 2025-08-21.
+  - It is silent when no second reader disagrees.
+  - In split mode, `uncertain:invoice_no` flags it in about half the readings.
+- Sonnet whole also reads invoice 125's amount 1500 as 1000, silently in both
+  readings.
+- Opus: none, in either reading.
+
+With Sonnet primary, a second reader (gpt-4.1-mini, gpt-4.1 or Opus) flags the
+date as `second_disagrees`, so silent = 0. These flags are information on an
+exact match (policy column 1). Still, a misread date never matches our books
+exactly unless our books carry the same wrong date, so the row is reviewed
+anyway.
+
+With gpt-4.1-mini primary, a Claude tie-break doesn't help: 14 lines stay
+wrong (all flagged) and 20 correct lines are flagged. Two weak readers agreeing
+outvote the strong one.
+
+Limits:
+- One sample. The whole difference between Sonnet split and Opus is that one
+  date cell.
+- The cost is an estimate. Check it against the Anthropic account.

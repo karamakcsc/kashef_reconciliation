@@ -328,12 +328,22 @@ class TestBooksWarnings(unittest.TestCase):
 			{"code": "our_books_all_cleared", "lines": 20, "cleared": 20},
 			{"code": "mixed_company_codes", "codes": ["1000", "2000"]},
 			{"code": "periods_dont_overlap", "ours": ["2025-01-05", "2025-03-01"], "supplier": ["2026-01-01", "2026-02-01"]},
-			{"code": "no_overlap", "same_number_pairs": 0, "smaller": 20, "ours_numbers": [46, 111], "supplier_numbers": [9, 159]},
+			{
+				"code": "no_overlap",
+				"ours": ["2025-10-14", "2026-04-26"],
+				"supplier": ["2025-08-10", "2026-06-02"],
+				"same_number_pairs": 0,
+				"smaller": 20,
+				"ours_numbers": [46, 111],
+				"supplier_numbers": [9, 159],
+			},
 		]
 		en, ar = chat_text.warning_lines(stored, "en"), chat_text.warning_lines(stored, "ar")
 		self.assertEqual(len(en), 4)
 		self.assertIn("0 of 20", en[3])
 		self.assertIn("0 فقط من أصل 20", ar[3])
+		self.assertIn("2025-10-14 – 2026-04-26, invoices 46–111", en[3])
+		self.assertIn("الفواتير 9–159", ar[3])
 		self.assertIn("20", en[0])
 		self.assertIn("1000, 2000", en[1])
 		self.assertIn("2025-01-05", ar[2])

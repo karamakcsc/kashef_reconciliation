@@ -59,13 +59,24 @@ POLICY_FLAGS = (
 	"readers_disagree",
 )
 
-# USD per 1M tokens (input, output), public list prices; edit when they change.
-# Providers return only a total, so the split is estimated (see _cost).
+# ---- Prices: the only place to edit them. -----------------------------------
+# USD per 1M tokens (input, output), public list prices as of 2026-12-05; they
+# are not read from any account. Check the real price on the provider's account
+# and edit here. The longest key contained in the model name wins
+# (claude-sonnet-5-5 before claude-sonnet).
+# Every cost tools_eval prints is an ESTIMATE:
+# - providers return only a total token count, so the input/output split is
+#   estimated from the JSON returned (_cost);
+# - thinking tokens (Claude 5.x thinks by default and bills them as output) are
+#   not in the returned JSON, so they are counted at the input price. A Claude
+#   cost is therefore a lower bound.
 PRICES = {
 	"gpt-4.1-mini": (0.40, 1.60),
 	"gpt-4.1": (2.00, 8.00),
 	"gpt-4o-mini": (0.15, 0.60),
 	"gpt-4o": (2.50, 10.00),
+	"claude-sonnet-5-5": (2.00, 10.00),
+	"claude-opus-5-5": (4.00, 20.00),
 	"claude-sonnet": (3.00, 15.00),
 	"claude-opus": (5.00, 25.00),
 	"claude-haiku": (1.00, 5.00),
@@ -493,6 +504,7 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 	if save:
 		_save(sample, results)
 	print(table(results))
+	print("~USD is an estimate from tools_eval.PRICES (list prices; Claude: lower bound, see PRICES).")
 	print(f"API calls made: {sum(len(v['calls']) for v in cache.values())}")
 	return results
 
@@ -503,7 +515,7 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 def table(results):
 	head = (
 		"setup | silent (policy) | correct flagged (policy) | inv/date/amount acc | wrong (flagged) | "
-		"missing | extra | fully correct | sum read / expected | written totals | s | tokens | ~USD"
+		"missing | extra | fully correct | sum read / expected | written totals | s | tokens | ~USD (estimate)"
 	)
 	rows = [head, "-" * len(head)]
 	for r in results:
