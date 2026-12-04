@@ -142,6 +142,16 @@ gets **no side**, and nothing is read until a person chooses one.
 
 ## Review policy
 
+- **Warnings about our books** come first, in Desk and in the chat, in the
+  user's language:
+  - every line in our books is cleared (the export has paid items, not open
+    ones);
+  - several company codes;
+  - our books and the supplier statement cover periods that don't overlap.
+    The gap is then "not explainable from these files", never final.
+
+  Warnings change nothing in the matching.
+
 - **Automatic acceptance.** Only a supplier row that matches our books on
   invoice no + date + amount, and fails no check, is accepted automatically.
   Every other row is **Pending**.

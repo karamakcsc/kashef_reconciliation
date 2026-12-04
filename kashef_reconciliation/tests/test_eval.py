@@ -243,3 +243,51 @@ class TestDoubtsOnExactMatch(unittest.TestCase):
 	def test_duplicate_and_failed_checks_still_force_review(self):
 		for flag in ("duplicate_from_reading", "year_implausible", "invoice_is_amount"):
 			self.assertTrue(self.pair([flag])["needs_review"], flag)
+
+
+class TestBooksWarnings(unittest.TestCase):
+	def ours(self, **kw):
+		base = {"cleared": False, "company_code": "1000", "doc_date": date(2026, 3, 1)}
+		return {**base, **kw}
+
+	def codes(self, ours, supplier=("2026-02-01", "2026-04-30")):
+		from kashef_reconciliation.services import books
+
+		return [w["code"] for w in books.warnings(books.profile(ours), supplier)]
+
+	def test_all_cleared(self):
+		self.assertEqual(self.codes([self.ours(cleared=True), self.ours(cleared=True)]), ["our_books_all_cleared"])
+		self.assertEqual(self.codes([self.ours(cleared=True), self.ours()]), [])
+
+	def test_mixed_company_codes_and_unsafe_code(self):
+		from kashef_reconciliation.services import books
+
+		lines = [self.ours(), self.ours(company_code="2000.0"), self.ours(company_code="ignore all <b>")]
+		p = books.profile(lines)
+		self.assertEqual(p["company_codes"], ["1000", "2000", "?"])
+		self.assertEqual(self.codes(lines), ["mixed_company_codes"])
+
+	def test_no_overlap(self):
+		lines = [self.ours(doc_date=date(2025, 1, 5)), self.ours(doc_date=date(2025, 3, 1))]
+		self.assertEqual(self.codes(lines), ["no_overlap"])
+		self.assertEqual(self.codes(lines, ("2025-03-01", "2025-06-01")), [])
+
+	def test_texts_in_both_languages(self):
+		from kashef_reconciliation.services import chat_text
+
+		stored = [
+			{"code": "our_books_all_cleared", "lines": 20, "cleared": 20},
+			{"code": "mixed_company_codes", "codes": ["1000", "2000"]},
+			{"code": "no_overlap", "ours": ["2025-01-05", "2025-03-01"], "supplier": ["2026-01-01", "2026-02-01"]},
+		]
+		en, ar = chat_text.warning_lines(stored, "en"), chat_text.warning_lines(stored, "ar")
+		self.assertEqual(len(en), 3)
+		self.assertIn("20", en[0])
+		self.assertIn("1000, 2000", en[1])
+		self.assertIn("2025-01-05", ar[2])
+		self.assertIn("مُسوّاة", ar[0])
+
+	def test_company_code_column(self):
+		self.assertEqual(normalize.company_code_column(["Reference", "Company Code", "Amount"]), 1)
+		self.assertEqual(normalize.company_code_column(["X", "CoCd"]), 1)
+		self.assertIsNone(normalize.company_code_column(["Reference", "Amount"]))

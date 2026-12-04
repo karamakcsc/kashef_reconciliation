@@ -292,6 +292,36 @@ def read_spreadsheet(user, st, content, ext):
 	_set_status(st, "Ready")
 
 
+def company_codes_from_source(st):
+	"""{unit_label: company code} from a spreadsheet statement's own file, for
+	lines read before company_code was stored on the line. Reads only: the
+	lines are not changed (books.py uses the codes for its warning)."""
+	try:
+		file_doc = frappe.get_doc("File", {"file_url": st.source_file, "attached_to_name": st.name})
+		content = file_reader.read_file_bytes(file_doc)
+		rows = extract.sheet_rows(content, file_reader.file_extension(file_doc.file_name or st.source_file))
+	except Exception:
+		frappe.log_error(title=f"Kashef Reconciliation: company codes of {st.name}")
+		return {}
+	if not rows:
+		return {}
+	header_index = normalize.find_header_row(rows)
+	headers = [("" if h is None else str(h).strip()) for h in rows[header_index]]
+	cmap = (
+		json.loads(frappe.db.get_value("Kashef Statement Format", st.format_profile, "column_map") or "{}")
+		if st.format_profile
+		else {}
+	)
+	idx = normalize.company_code_column(headers, cmap)
+	if idx is None:
+		return {}
+	return {
+		f"Row {n}": str(row[idx]).strip()
+		for n, row in enumerate(rows[header_index + 1 :], header_index + 2)
+		if idx < len(row) and row[idx] not in (None, "")
+	}
+
+
 def _propose_format(headers, rows, header_index, signature):
 	"""A Proposed format from the model's column map. Approval is a person's job."""
 	proposal = extract.propose_format(headers, rows, header_index, settings.reader("primary"))
@@ -577,6 +607,7 @@ def _store_lines(
 				"posting_date": l.get("posting_date"),
 				"external_doc_no": (l.get("external_doc_no") or "")[:140],
 				"clearing_ref": (l.get("clearing_ref") or "")[:140],
+				"company_code": (l.get("company_code") or "")[:140] or None,
 				"cleared": 1 if l.get("cleared") else 0,
 				"struck": 1 if l.get("struck") else 0,
 				"description": (l.get("description") or "")[:500],

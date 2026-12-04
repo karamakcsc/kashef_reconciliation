@@ -19,6 +19,7 @@ from frappe import _
 from frappe.utils import formatdate, getdate, now_datetime
 
 from kashef_reconciliation.services import (
+	books,
 	ingest,
 	match,
 	normalize,
@@ -190,6 +191,7 @@ def run_matching(user, name, rec=None):
 
 	counts = res["counts"]
 	pending = sum(1 for it in rec.items if it.review_decision == "Pending")
+	warnings = _books_warnings(s_st, o_st, exclusions)
 	header = {
 		"supplier_total": float(res["supplier_total"]),
 		"our_total": float(res["our_total"]),
@@ -206,7 +208,10 @@ def run_matching(user, name, rec=None):
 		"excluded_supplier_amount": float(res["excluded_supplier"]),
 		"excluded_our_amount": float(res["excluded_ours"]),
 		"pending_review_count": pending,
-		"gap_is_final": 1 if pending == 0 else 0,
+		"books_warnings": json.dumps(warnings) if warnings else None,
+		# With no overlap between the two files the gap can't be explained by
+		# them, so it is never "final", even with nothing pending.
+		"gap_is_final": 1 if pending == 0 and not any(w["code"] == "no_overlap" for w in warnings) else 0,
 		"check_status": s_st.check_status or "None",
 		"check_detail": _check_detail(s_st, o_st),
 		"status": "Review" if pending else "Ready to Complete",
@@ -231,6 +236,29 @@ def run_matching(user, name, rec=None):
 	rec.last_run_on = now_datetime()
 	_save(rec)
 	return rec
+
+
+def _books_warnings(s_st, o_st, exclusions):
+	"""books.warnings for this pair of statements (struck and excluded lines
+	left out). Company codes of a spreadsheet read before they were stored on
+	the line come from its file (ingest.company_codes_from_source)."""
+	ours = [l for l in o_st.lines if not l.struck and l.name not in exclusions]
+	codes = {}
+	if o_st.source_type == "Spreadsheet" and ours and not any(l.company_code for l in ours):
+		codes = ingest.company_codes_from_source(o_st)
+	profile = books.profile(
+		[
+			{
+				"cleared": l.cleared,
+				"company_code": l.company_code or codes.get(l.unit_label),
+				"doc_date": l.doc_date,
+				"posting_date": l.posting_date,
+			}
+			for l in ours
+		]
+	)
+	theirs = [{"doc_date": l.doc_date} for l in s_st.lines if not l.struck and l.name not in exclusions]
+	return books.warnings(profile, books.period(theirs))
 
 
 def _exclusions(rec):

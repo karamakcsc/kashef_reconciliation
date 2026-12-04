@@ -21,6 +21,8 @@ AR = {
 	"Our total": "إجمالي دفاترنا",
 	"Gap": "الفرق",
 	"before review": "قبل المراجعة",
+	"not explainable from these files": "غير قابل للتفسير من هذين الملفين",
+	"Warnings": "تنبيهات",
 	"final": "نهائي",
 	"Matched": "مطابق",
 	"Matched with Differences": "مطابق مع فروقات",
@@ -50,6 +52,9 @@ AR = {
 		"راجع الأسطر المعلّقة في المستند؛ الفرق لا يصبح نهائيًا إلا بعد المراجعة."
 	),
 	"Reading {0} failed: {1}": "فشلت قراءة {0}: {1}",
+	"The gap can't be explained from these files; see the warnings above.": (
+		"لا يمكن تفسير الفرق من هذين الملفين؛ راجع التنبيهات أعلاه."
+	),
 	"{0} was read: {1} lines. Ask me to reconcile it with the other statement.": (
 		"تمت قراءة {0}: عدد الأسطر {1}. اطلب مني مطابقته مع الكشف الآخر."
 	),
@@ -163,6 +168,58 @@ REASONS = {
 }
 
 
+# What our books' file can't explain (services/books.py). {placeholders} are
+# filled from the stored warning.
+WARNINGS = {
+	"our_books_all_cleared": (
+		"All {cleared} lines in our books are cleared (settled). The file holds paid items, not open ones, "
+		"so it can't explain an open balance: export our open items for this supplier.",
+		"جميع أسطر دفاترنا ({cleared}) مُسوّاة. الملف يحوي بنودًا مدفوعة لا بنودًا مفتوحة، فلا يمكنه تفسير "
+		"رصيد مفتوح: صدّر البنود المفتوحة لهذا المورد من دفاترنا.",
+	),
+	"mixed_company_codes": (
+		"Our books contain more than one company code ({codes}): another company's items may be in our total.",
+		"دفاترنا تحوي أكثر من رمز شركة ({codes}): قد تكون بنود شركة أخرى ضمن إجمالي دفاترنا.",
+	),
+	"no_overlap": (
+		"Our books ({ours_from} – {ours_to}) and the supplier statement ({supplier_from} – {supplier_to}) cover "
+		"periods that don't overlap: the gap can't be explained from these files and is not final.",
+		"فترة دفاترنا ({ours_from} – {ours_to}) وفترة كشف المورد ({supplier_from} – {supplier_to}) لا "
+		"تتداخلان: لا يمكن تفسير الفرق من هذين الملفين، وهو ليس نهائيًا.",
+	),
+}
+
+
+def warning_lines(stored, lang):
+	"""The stored books_warnings (JSON text or list) as sentences in the user's
+	language, in a fixed order."""
+	import json
+
+	items = json.loads(stored) if isinstance(stored, str) else (stored or [])
+	out = []
+	for w in items:
+		texts = WARNINGS.get(w.get("code"))
+		if not texts:
+			continue
+		values = {
+			"cleared": w.get("cleared", ""),
+			"codes": "، ".join(w.get("codes") or []) if is_arabic(lang) else ", ".join(w.get("codes") or []),
+			"ours_from": (w.get("ours") or ["", ""])[0],
+			"ours_to": (w.get("ours") or ["", ""])[1],
+			"supplier_from": (w.get("supplier") or ["", ""])[0],
+			"supplier_to": (w.get("supplier") or ["", ""])[1],
+		}
+		out.append((texts[1] if is_arabic(lang) else texts[0]).format(**values))
+	return out
+
+
+def gap_note(s, lang):
+	"""final / before review / not explainable (no date overlap)."""
+	if any(w.get("code") == "no_overlap" for w in s.get("warning_codes") or []):
+		return "⚠️ " + t("not explainable from these files", lang)
+	return t("final", lang) if s["gap_is_final"] else "⚠️ " + t("before review", lang)
+
+
 def reason_label(code, lang):
 	en, ar = REASONS.get(code, (code, code))
 	return ar if is_arabic(lang) else en
@@ -213,11 +270,11 @@ def payment_label(row, lang):
 def summary_markdown(s, lang, precision, currency):
 	"""s: get_summary's dict. Summary table + attention table, ready to paste."""
 	c, tot = s["counts"], s["totals"]
-	gap_note = t("final", lang) if s["gap_is_final"] else "⚠️ " + t("before review", lang)
+	note = gap_note(s, lang)
 	rows = [
 		(t("Supplier total", lang), money(tot["supplier"], precision, currency)),
 		(t("Our total", lang), money(tot["ours"], precision, currency)),
-		(f"{t('Gap', lang)} · {gap_note}", money(tot["gap"], precision, currency)),
+		(f"{t('Gap', lang)} · {note}", money(tot["gap"], precision, currency)),
 		(t("Matched", lang), c["matched"]),
 		(t("Matched with Differences", lang), c["matched_with_differences"]),
 		(t("Suggested Match", lang), c["suggested"]),
@@ -227,9 +284,10 @@ def summary_markdown(s, lang, precision, currency):
 		*([(t("Excluded lines", lang), c["excluded"])] if c.get("excluded") else []),
 		(t("Independent check", lang), status(s["independent_check"] or "None", lang)),
 	]
-	out = [
-		f"**{s['reconciliation']}** · {status(s['status'], lang)}",
-		"",
+	out = [f"**{s['reconciliation']}** · {status(s['status'], lang)}", ""]
+	if s.get("warnings"):
+		out += [f"**⚠️ {t('Warnings', lang)}**", "", *[f"- {cell(w)}" for w in s["warnings"]], ""]
+	out += [
 		f"| {t('Item', lang)} | {t('Value', lang)} |",
 		"|---|---|",
 		*[f"| {cell(k)} | {cell(v)} |" for k, v in rows],

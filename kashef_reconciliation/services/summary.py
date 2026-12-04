@@ -7,6 +7,7 @@ context (prompt-injection containment) and keeps every tool result far below
 kashef_chat's MAX_TOOL_OUTPUT_CHARS (12,000).
 """
 
+import json
 import re
 from datetime import timedelta
 
@@ -117,6 +118,9 @@ def get_summary(user, name, lang=None):
 		"totals": {"supplier": _num(rec.supplier_total), "ours": _num(rec.our_total), "gap": _num(rec.gap)},
 		"gap_is_final": bool(rec.gap_is_final),
 		"independent_check": rec.check_status,
+		# What our books' file can't explain (books.py): codes for logic, sentences for people.
+		"warning_codes": json.loads(rec.books_warnings or "[]"),
+		"warnings": chat_text.warning_lines(rec.books_warnings, lang or _lang()),
 		"rows_needing_attention": rows,
 		"more_rows": max(0, len(review_first) - MAX_DIFF_ROWS),
 		"open_document_tag": open_document_tag(rec.name),
@@ -126,7 +130,13 @@ def get_summary(user, name, lang=None):
 	)
 	markdown = chat_text.summary_markdown(out, lang or _lang(), _precision(currency), currency)
 	tail = (
-		("" if out["gap_is_final"] else "Say clearly that the gap is BEFORE REVIEW and not final. ")
+		(
+			"Say clearly that the gap can't be explained from these files (their periods don't overlap) and is "
+			"not final. "
+			if any(w.get("code") == "no_overlap" for w in out["warning_codes"])
+			else ("" if out["gap_is_final"] else "Say clearly that the gap is BEFORE REVIEW and not final. ")
+		)
+		+ ("Mention every warning in the summary first. " if out["warnings"] else "")
 		+ "Corrections, accepting or rejecting rows and completing the reconciliation are done by the user in the document, not by you."
 	)
 	blocked = [

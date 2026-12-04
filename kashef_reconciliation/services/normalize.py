@@ -657,6 +657,22 @@ def find_header_row(rows, max_scan=20):
 	return 0
 
 
+# Our company code column when a format doesn't map one (SAP "CoCd").
+COMPANY_CODE_HEADERS = ("company code", "cocd", "comp. code", "رمز الشركة", "كود الشركة")
+
+
+def company_code_column(headers, column_map=None):
+	"""Index of the company code column: the format's company_code role, else a
+	header named like one; None if there is none."""
+	mapped = (column_map or {}).get("company_code")
+	if mapped and mapped in headers:
+		return headers.index(mapped)
+	for i, h in enumerate(headers):
+		if re.sub(r"\s+", " ", to_ascii(h or "")).strip().lower() in COMPANY_CODE_HEADERS:
+			return i
+	return None
+
+
 def sheet_lines(rows, profile, header_index=None):
 	"""Deterministic lines from a sheet using a format profile:
 	profile = {column_map: {role: header}, invoice_no_regex, sign_convention, date_format, total_row_rule}.
@@ -664,7 +680,11 @@ def sheet_lines(rows, profile, header_index=None):
 	header_index = find_header_row(rows) if header_index is None else header_index
 	headers = [("" if h is None else str(h).strip()) for h in rows[header_index]]
 	col = {h: i for i, h in enumerate(headers) if h}
-	cmap = profile["column_map"]
+	cmap = dict(profile["column_map"])
+	if not cmap.get("company_code"):
+		cc = company_code_column(headers)
+		if cc is not None:
+			cmap["company_code"] = headers[cc]
 	sign = Decimal(-1) if profile.get("sign_convention") == "Negate" else Decimal(1)
 
 	def get(row, role):
@@ -701,6 +721,7 @@ def sheet_lines(rows, profile, header_index=None):
 				"cleared": bool(clearing),
 				"description": "" if get(row, "description") is None else str(get(row, "description")),
 				"party_code": "" if get(row, "party_code") is None else str(get(row, "party_code")).strip(),
+				"company_code": "" if get(row, "company_code") is None else str(get(row, "company_code")).strip(),
 				"currency": "" if get(row, "currency") is None else str(get(row, "currency")).strip(),
 				"uncertain_fields": [],
 				"struck": False,

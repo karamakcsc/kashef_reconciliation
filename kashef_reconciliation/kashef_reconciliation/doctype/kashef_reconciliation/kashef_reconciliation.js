@@ -273,7 +273,18 @@ function render_summary(frm) {
 		);
 		return;
 	}
-	const warning = d.gap_is_final
+	// What our books' file can't explain (services/books.py), in the user's
+	// language from the server (chat_text.warning_lines).
+	const books_warnings = (frm.doc.__onload && frm.doc.__onload.books_warnings) || [];
+	const no_overlap = (d.books_warnings || "").includes('"no_overlap"');
+	const warning = books_warnings.length
+		? `<div class="alert alert-danger">${books_warnings
+				.map((w) => `<div>⚠️ ${frappe.utils.escape_html(w)}</div>`)
+				.join("")}</div>`
+		: "";
+	const gap_state = no_overlap
+		? ""
+		: d.gap_is_final
 		? `<div class="alert alert-success">${__("Review complete: the gap is final.")}</div>`
 		: `<div class="alert alert-warning">${__(
 				"Gap BEFORE REVIEW — {0} rows pending. Not final.",
@@ -288,6 +299,7 @@ function render_summary(frm) {
 	}[d.check_status || "None"];
 	field.$wrapper.html(`
 		${warning}
+		${gap_state}
 		<div class="table-responsive"><table class="table table-bordered table-sm">
 			<tr><th>${__("Supplier total")}</th><td>${money(frm, d.supplier_total)}</td>
 				<th>${__("Our total")}</th><td>${money(frm, d.our_total)}</td>

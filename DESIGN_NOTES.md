@@ -326,6 +326,38 @@ suggested against our 115 (the ground truth has 105 only on the supplier
 statement). The misread 79 now comes from pass 1c rather than pass 3. Both
 are still reviewed.
 
+## What our books' file can't explain (`services/books.py`, 2026-12-05)
+
+On KRC-2026-00029 the gap was 13,050, and no matching could explain it:
+- every one of our 20 lines was cleared, because the export held paid items,
+  not open ones;
+- the file mixed two company codes, 2000 and 3000.
+
+Nothing told the reviewer. Run Reconciliation now profiles our books (open
+and cleared counts, company codes, date range) and stores the warnings on the
+reconciliation (`books_warnings`, JSON). Desk shows them at the top of the
+summary, and the chat summary and the "ready" message list them first. Both
+use the English and Arabic texts in `chat_text.WARNINGS`.
+
+- `our_books_all_cleared`: every line (not struck, not excluded) is cleared.
+  A file with no clearing column has none cleared, so it never warns.
+- `mixed_company_codes`: more than one company code. The code comes from the
+  format's `company_code` role. SAP FBL1N now maps "Company Code"; any other
+  file falls back to a header named like one
+  (`normalize.COMPANY_CODE_HEADERS`). It is stored on the line, so lines read
+  before that have no code. For those, the code is taken from the
+  statement's own file by row (`ingest.company_codes_from_source`, read
+  only). A code is file content: only a value shaped like a code
+  (`books.SAFE_CODE`) is shown, anything else shows as "?".
+- `no_overlap`: our date range and the supplier statement's don't meet. The
+  gap is then shown as "not explainable from these files" and
+  `gap_is_final` stays 0 even with nothing pending. Submit is unchanged; it
+  depends only on pending rows.
+
+Warnings change no line, pair, total or review decision.
+- KRC-2026-00029: all cleared + company codes 2000 and 3000.
+- KRC-2026-00028: no warning; 20/16/5/18/7 and gap −461.57 unchanged.
+
 ## Review usability (from the first real review on the POC site, 2026-11-05)
 
 A person reviewed a reconciliation in Desk and reported seven problems. What

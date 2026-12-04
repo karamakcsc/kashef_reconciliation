@@ -91,7 +91,9 @@ def post_reconciliation_ready(user, rec_name, previous_status):
 	parts = [lead, markdown]
 	if out.get("open_document_tag") and out["open_document_tag"] not in markdown:
 		parts.append(out["open_document_tag"])
-	if not out.get("gap_is_final"):
+	if any(w.get("code") == "no_overlap" for w in out.get("warning_codes") or []):
+		parts.append(chat_text.t("The gap can't be explained from these files; see the warnings above.", lang))
+	elif not out.get("gap_is_final"):
 		parts.append(tail)
 	return _post(rec.chat_session, user, "\n\n".join(p for p in parts if p))
 

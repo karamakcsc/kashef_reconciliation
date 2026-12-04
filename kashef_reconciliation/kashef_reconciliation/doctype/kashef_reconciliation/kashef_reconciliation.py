@@ -31,6 +31,7 @@ COMPUTED = (
 	"only_ours_amount",
 	"check_status",
 	"check_detail",
+	"books_warnings",
 	"last_run_on",
 	"settings_snapshot",
 	"rejected_pairs",
@@ -120,6 +121,7 @@ class KashefReconciliation(NoDefaultCompany, Document):
 			"reason_labels",
 			{code: chat_text.reason_label(code, frappe.local.lang) for code in chat_text.REASONS},
 		)
+		self.set_onload("books_warnings", chat_text.warning_lines(self.books_warnings, frappe.local.lang))
 
 	def validate(self):
 		# The title is the party, else the document name: an empty party_label as

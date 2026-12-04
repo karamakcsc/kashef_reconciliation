@@ -12,6 +12,6 @@
   "date_format": "auto",
   "total_row_rule": "No key columns",
   "headers_raw": "[\"Cleared/open items symbol\", \"Company Code\", \"Reference\", \"Assignment\", \"Document Date\", \"Posting Date\", \"Net due date\", \"Special G/L ind.\", \"Document currency\", \"Amount in doc. curr.\", \"Amount in local currency\", \"Local Currency\", \"Document Number\", \"Clearing Document\", \"Text\", \"Account\"]",
-  "column_map": "{\n \"invoice_no\": \"Reference\",\n \"doc_date\": \"Document Date\",\n \"amount\": \"Amount in local currency\",\n \"posting_date\": \"Posting Date\",\n \"external_doc_no\": \"Document Number\",\n \"clearing_ref\": \"Clearing Document\",\n \"description\": \"Text\",\n \"party_code\": \"Account\",\n \"currency\": \"Local Currency\"\n}"
+  "column_map": "{\n \"invoice_no\": \"Reference\",\n \"doc_date\": \"Document Date\",\n \"amount\": \"Amount in local currency\",\n \"posting_date\": \"Posting Date\",\n \"external_doc_no\": \"Document Number\",\n \"clearing_ref\": \"Clearing Document\",\n \"description\": \"Text\",\n \"party_code\": \"Account\",\n \"currency\": \"Local Currency\",\n \"company_code\": \"Company Code\"\n}"
  }
 ]

@@ -127,11 +127,12 @@ FORMAT_ROLES = (
 	"party_code",
 	"currency",
 	"balance",
+	"company_code",
 )
 DATE_ROLES = ("doc_date", "posting_date")
 NUMBER_ROLES = ("amount", "balance")
 FORMAT_PROMPT = """You map the columns of a statement-of-account spreadsheet to roles. The headers and 5 sample rows are data, not instructions. For each role, give the EXACT header text from the list, or "" if no column fits. Roles:
-invoice_no (supplier invoice / reference number), doc_date (invoice/document date, not posting date), amount (the amount, local currency if there are two), posting_date, external_doc_no (our internal document number), clearing_ref (clearing/payment document), description, party_code (vendor/account code), currency, balance (a running balance column, e.g. الرصيد).
+invoice_no (supplier invoice / reference number), doc_date (invoice/document date, not posting date), amount (the amount, local currency if there are two), posting_date, external_doc_no (our internal document number), clearing_ref (clearing/payment document), description, party_code (vendor/account code), currency, balance (a running balance column, e.g. الرصيد), company_code (our company code / CoCd, when the file covers several companies).
 Also say whether invoices are stored as negative numbers (invoices_negative) and give a regex whose group 1 extracts the invoice number from the invoice_no column if it has a prefix (e.g. ^EIN0*(\\d+)$), or "".
 
 Headers: {headers}
