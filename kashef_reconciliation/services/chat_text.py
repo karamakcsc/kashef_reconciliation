@@ -124,6 +124,42 @@ REASONS = {
 	),
 	"balance_break": ("Running balance breaks here", "الرصيد الجاري لا يتسلسل هنا"),
 	"amount_missing": ("Amount not readable", "المبلغ غير مقروء"),
+	"amount_outlier": (
+		"Amount far from the statement's usual amounts, check for a missing or extra digit",
+		"المبلغ بعيد عن مبالغ الكشف المعتادة، تحقق من خانة ناقصة أو زائدة",
+	),
+	"sequence_break": (
+		"Invoice No. breaks the sequence of its neighbours",
+		"رقم الفاتورة خارج تسلسل الأسطر المجاورة",
+	),
+	"duplicate_from_reading": (
+		"The same invoice no. was read on two lines",
+		"نفس رقم الفاتورة انقرأ على سطرين",
+	),
+	"date_order": (
+		"Date out of order with its neighbours",
+		"التاريخ خارج ترتيب الأسطر المجاورة",
+	),
+	"year_outlier": (
+		"Year differs from the neighbouring lines",
+		"السنة مختلفة عن الأسطر المجاورة",
+	),
+	"after_statement_date": (
+		"Date is after the date written on the statement",
+		"التاريخ بعد تاريخ الكشف المكتوب",
+	),
+	"columns_swapped": (
+		"Invoice No. and amount look swapped",
+		"رقم الفاتورة والمبلغ يبدوان متبادلين",
+	),
+	"readers_disagree": (
+		"The readers did not all read this line the same way",
+		"القرّاء ما قرأوا هالسطر بنفس الطريقة",
+	),
+	"value_outside_column": (
+		"A value was written outside its column",
+		"قيمة مكتوبة خارج عمودها",
+	),
 }
 
 

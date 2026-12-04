@@ -43,9 +43,21 @@ import time
 from datetime import date, datetime
 from decimal import Decimal
 
-from kashef_reconciliation.services import normalize
+from kashef_reconciliation.services import normalize, plausibility
 
 FIELDS = ("invoice_no", "doc_date", "amount")
+# Flags that force review in the pipeline (review.MATCH_FLAGS); the rest
+# (uncertain cell, second reader disagreeing) are shown to a reviewer but do not
+# by themselves stop an exact three-field match from being accepted.
+POLICY_FLAGS = (
+	"year_implausible",
+	"balance_break",
+	"amount_missing",
+	"invoice_is_amount",
+	"struck",
+	"value_outside_column",
+	"readers_disagree",
+)
 
 # USD per 1M tokens (input, output), public list prices; edit when they change.
 # Providers return only a total, so the split is estimated (see _cost).
@@ -97,9 +109,18 @@ def _same(field, a, b):
 	return str(a) == str(b)
 
 
-def line_flags(lines, second_lines=None, today=None, window_days=730, handwritten=True):
+def line_flags(
+	lines,
+	second_lines=None,
+	today=None,
+	window_days=730,
+	handwritten=True,
+	statement_date=None,
+	checks=plausibility.CHECKS,
+):
 	"""[set of flag names] per line, as the pipeline would raise them."""
 	today = today or date.today()
+	extra = plausibility.check(lines, statement_date, checks) if checks else {}
 	second_values = normalize.second_read_values(lines, second_lines) if second_lines is not None else {}
 	out = []
 	for i, l in enumerate(lines):
@@ -113,6 +134,7 @@ def line_flags(lines, second_lines=None, today=None, window_days=730, handwritte
 		if handwritten and normalize.year_implausible(l.get("doc_date"), today, window_days):
 			f.add("year_implausible")
 		f.update(l.get("check_flags") or [])
+		f.update(extra.get(i) or [])
 		if second_lines is not None:
 			sv = second_values.get(i, {})
 			bad = [k for k in FIELDS if not _same(k, l.get(k), sv.get(k))]
@@ -122,11 +144,17 @@ def line_flags(lines, second_lines=None, today=None, window_days=730, handwritte
 	return out
 
 
-def score(lines, gt, second_lines=None, today=None, written_totals=()):
+def _policy(flags):
+	return {f for f in flags if f in POLICY_FLAGS or f in plausibility.CHECKS}
+
+
+def score(
+	lines, gt, second_lines=None, today=None, written_totals=(), statement_date=None, checks=plausibility.CHECKS
+):
 	"""Compare read lines with the ground truth, page by page (row-order alignment,
 	the same Needleman-Wunsch the pipeline uses between two readers)."""
 	truth = truth_lines(gt)
-	flags = line_flags(lines, second_lines, today)
+	flags = line_flags(lines, second_lines, today, statement_date=statement_date, checks=checks)
 	n_truth = len(truth)
 	field_ok = dict.fromkeys(FIELDS, 0)
 	res = {
@@ -136,6 +164,8 @@ def score(lines, gt, second_lines=None, today=None, written_totals=()):
 		"wrong_lines": 0,
 		"flagged_wrong": 0,
 		"silent_errors": 0,
+		"silent_policy": 0,
+		"flagged_correct_policy": 0,
 		"missing": 0,
 		"extra": 0,
 		"extra_unflagged": 0,
@@ -161,12 +191,14 @@ def score(lines, gt, second_lines=None, today=None, written_totals=()):
 			if not wrong:
 				res["fully_correct"] += 1
 				res["flagged_correct"] += bool(flags[ri])
+				res["flagged_correct_policy"] += bool(_policy(flags[ri]))
 				continue
 			res["wrong_lines"] += 1
 			if flags[ri]:
 				res["flagged_wrong"] += 1
 			else:
 				res["silent_errors"] += 1
+			res["silent_policy"] += not _policy(flags[ri])
 			res["details"].append(
 				{
 					"kind": "wrong" if flags[ri] else "SILENT",
@@ -184,6 +216,7 @@ def score(lines, gt, second_lines=None, today=None, written_totals=()):
 		for ri in set(r_idx) - used:
 			res["extra"] += 1
 			res["extra_unflagged"] += not flags[ri]
+			res["silent_policy"] += not _policy(flags[ri])
 			res["details"].append(
 				{
 					"kind": "extra" if flags[ri] else "SILENT extra",
@@ -225,7 +258,16 @@ def lines_of_outputs(outputs):
 	return lines, info, written
 
 
-def score_statement(statement, sample, save=True, use_second=True):
+def statement_date_of(info):
+	"""The date written on the statement: the latest one any page header gives
+	(a misread date that is too early would flag correct lines; one too late only
+	weakens the check)."""
+	dates = [normalize.parse_date((i.get("header") or {}).get("date_raw") or "") for i in info]
+	dates = [d for d in dates if d]
+	return max(dates) if dates else None
+
+
+def score_statement(statement, sample, save=True, use_second=True, checks=plausibility.CHECKS):
 	"""Score a statement's stored reading (primary + second as stored, or the
 	primary alone with use_second=False). No API call."""
 	import frappe
@@ -233,10 +275,10 @@ def score_statement(statement, sample, save=True, use_second=True):
 	st = frappe.get_doc("Kashef Statement", statement)
 	raw = json.loads(st.reading_raw or "{}")
 	_folder, gt, _ = load_sample(sample)
-	lines, _info, written = lines_of_outputs(raw.get("primary") or [])
+	lines, info, written = lines_of_outputs(raw.get("primary") or [])
 	second = lines_of_outputs(raw["second"])[0] if raw.get("second") and use_second else None
 	written = [normalize.parse_amount(w) for w in written]
-	res = score(lines, gt, second, frappe.utils.getdate(st.creation), written)
+	res = score(lines, gt, second, frappe.utils.getdate(st.creation), written, statement_date_of(info), checks)
 	res.update(
 		{
 			"label": f"stored {statement}: {st.reader_model}"
@@ -325,11 +367,19 @@ def current_setups():
 	return [{"label": label, "primary": p, "second": second}]
 
 
-def _reader(spec, base):
+def apply_consensus(lines, second_lines, third_lines):
+	"""As ingest._lines_from_raw does in Tie-break mode."""
+	lines, disagree, _votes = normalize.consensus(lines, second_lines, third_lines)
+	for i in disagree:
+		lines[i]["check_flags"] = [*(lines[i].get("check_flags") or []), "readers_disagree"]
+	return lines
+
+
+def _reader(spec, base, adaptive=False):
 	if not spec:
 		return None
 	if "row" in spec:
-		return spec
+		return {**spec, "adaptive": adaptive or spec.get("adaptive", False)}
 	from kashef_reconciliation.services import settings
 
 	row = settings._provider_row(spec["provider"]) if spec.get("provider") else base["row"]
@@ -339,53 +389,111 @@ def _reader(spec, base):
 		"mode": spec.get("mode") or "split",
 		"timeout": spec.get("timeout") or base["timeout"],
 		"strips": spec.get("strips") or base["strips"],
+		"adaptive": adaptive,
 	}
 
 
-def run(sample, setups=None, save=True):
-	"""Read the sample with each setup (fresh API calls: pages x readers per
-	setup) and score it. Returns the list of results; prints a table."""
+def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
+	"""Read the sample with each setup and score it; prints a table, returns the
+	results. Fresh API calls: pages x parts... one request per page per reader.
+	A reading (same reader, mode, preprocessing, repeat) is made once and shared
+	by every setup that uses it; each setup still reports the time and cost it
+	would have alone. repeats: independent readings per setup (the success
+	criterion is zero silent errors on every one). primary_alone: also score
+	each setup's first reader on its own (no extra call).
+
+	setup = {"label", "primary": reader, "second": reader | None,
+	         "third": reader | None (tie-break), "preprocess": bool, "text_layer": bool}
+	reader = {"provider": "<row name>" (default: primary's), "model", "mode", "strips"}"""
 	from kashef_reconciliation.services import extract, settings
 
-	folder, gt, statement = load_sample(sample)
+	_folder, gt, statement = load_sample(sample)
 	content = open(statement, "rb").read()
 	ext = statement.rsplit(".", 1)[-1].lower()
-	_n, images = extract.page_images(content, ext)
+	_n, plain = extract.page_images(content, ext)
+	prepared, texts_all = None, None
 	base = settings.reader("primary")
+	cache = {}
+
+	def stored(ps):
+		return [{"page": p["page"], "parts": len(p["parts"]), "output": p["output"]} for p in ps]
+
+	def read(reader, images, texts, pre, rep):
+		row = reader["row"].provider_name
+		key = (row, reader["model"], reader["mode"], reader["strips"], pre, bool(texts), rep)
+		if key not in cache:
+			t0 = time.monotonic()
+			with _Meter() as meter:
+				pages = extract.read_pages(images, reader, texts)
+			cache[key] = {"pages": pages, "calls": meter.calls, "seconds": time.monotonic() - t0}
+		return cache[key]
+
 	results = []
 	for setup in setups or current_setups():
-		primary = _reader(setup.get("primary") or setup, base)
-		second = _reader(setup.get("second"), base)
-		t0 = time.monotonic()
-		with _Meter() as meter:
-			pages = extract.read_pages(images, primary)
-			pages2 = extract.read_pages(images, second) if second else None
-		seconds = round(time.monotonic() - t0, 1)
-		errors = [p["error"] for p in pages + (pages2 or []) if p["error"]]
-		def stored(ps):
-			return [{"page": p["page"], "parts": len(p["parts"]), "output": p["output"]} for p in ps]
+		pre = bool(setup.get("preprocess"))
+		if pre and prepared is None:
+			prepared = extract.prepare_images(plain, True)
+		images = prepared if pre else plain
+		texts = None
+		if setup.get("text_layer") and ext == "pdf":
+			if texts_all is None:
+				from kashef_chat.utils import file_reader
 
-		outputs = stored(pages)
-		lines, _info, written = lines_of_outputs(outputs)
-		second_lines = None
-		if pages2 and not any(p["error"] for p in pages2):
-			second_lines = lines_of_outputs(stored(pages2))[0]
-		res = score(lines, gt, second_lines, date.today(), [normalize.parse_amount(w) for w in written])
-		res.update(
-			{
-				"label": setup.get("label") or f"{primary['model']} ({primary['mode']})",
-				"seconds": seconds,
-				"calls": len(meter.calls),
-				"tokens": sum(c["tokens"] or 0 for c in meter.calls),
-				"cost_usd": _cost(meter.calls),
-				"errors": errors,
-				"raw": {"primary": outputs, "second": stored(pages2) if pages2 else None},
-			}
-		)
-		results.append(res)
+				texts_all = file_reader.pdf_page_texts(content)[1]
+			texts = texts_all
+		primary = _reader(setup.get("primary") or setup, base, pre)
+		second = _reader(setup.get("second"), base, pre)
+		third = _reader(setup.get("third"), base, pre)
+		for rep in range(1, int(setup.get("repeats") or repeats) + 1):
+			used = [read(primary, images, texts, pre, rep)]
+			if second:
+				used.append(read(second, images, texts, pre, rep))
+			if third and second:
+				used.append(read(third, images, texts, pre, rep))
+			errors = [p["error"] for u in used for p in u["pages"] if p["error"]]
+			outputs = [stored(u["pages"]) for u in used]
+			lines, info, written = lines_of_outputs(outputs[0])
+			written = [normalize.parse_amount(w) for w in written]
+			stated = statement_date_of(info)
+			ok = [not any(p["error"] for p in u["pages"]) for u in used]
+			second_lines = lines_of_outputs(outputs[1])[0] if second and ok[1] else None
+			if third and second_lines is not None and ok[2]:
+				lines = apply_consensus(lines, second_lines, lines_of_outputs(outputs[2])[0])
+				second_lines = None  # the vote replaces the second reader's highlight
+			calls = [c for u in used for c in u["calls"]]
+			label = setup.get("label") or f"{primary['model']} ({primary['mode']})"
+			res = score(lines, gt, second_lines, date.today(), written, stated)
+			res.update(
+				{
+					"label": f"{label} #{rep}",
+					# Readers run one after another in the pipeline.
+					"seconds": round(sum(u["seconds"] for u in used), 1),
+					"calls": len(calls),
+					"tokens": sum(c["tokens"] or 0 for c in calls),
+					"cost_usd": _cost(calls),
+					"errors": errors,
+					"raw": dict(zip(("primary", "second", "third"), outputs, strict=False)),
+				}
+			)
+			results.append(res)
+			if primary_alone and second:
+				alone = lines_of_outputs(outputs[0])[0]
+				r1 = score(alone, gt, None, date.today(), written, stated)
+				r1.update(
+					{
+						"label": f"{label} #{rep}: first reader alone",
+						"seconds": round(used[0]["seconds"], 1),
+						"calls": len(used[0]["calls"]),
+						"tokens": sum(c["tokens"] or 0 for c in used[0]["calls"]),
+						"cost_usd": _cost(used[0]["calls"]),
+						"errors": [],
+					}
+				)
+				results.append(r1)
 	if save:
 		_save(sample, results)
 	print(table(results))
+	print(f"API calls made: {sum(len(v['calls']) for v in cache.values())}")
 	return results
 
 
@@ -394,8 +502,8 @@ def run(sample, setups=None, save=True):
 
 def table(results):
 	head = (
-		"setup | silent | wrong (flagged) | missing | extra | fully correct (flagged) | inv/date/amount acc | "
-		"sum read / expected | written totals | s | tokens | ~USD"
+		"setup | silent (policy) | correct flagged (policy) | inv/date/amount acc | wrong (flagged) | "
+		"missing | extra | fully correct | sum read / expected | written totals | s | tokens | ~USD"
 	)
 	rows = [head, "-" * len(head)]
 	for r in results:
@@ -405,12 +513,13 @@ def table(results):
 				str(x)
 				for x in (
 					r["label"],
-					r["silent_errors"],
+					f"{r['silent_errors']} ({r['silent_policy']})",
+					f"{r['flagged_correct']} ({r['flagged_correct_policy']})",
+					f"{acc['invoice_no']}/{acc['doc_date']}/{acc['amount']}",
 					f"{r['wrong_lines']} ({r['flagged_wrong']})",
 					r["missing"],
 					f"{r['extra']} ({r['extra_unflagged']} unflagged)",
-					f"{r['fully_correct']}/{r['truth_lines']} ({r['flagged_correct']})",
-					f"{acc['invoice_no']}/{acc['doc_date']}/{acc['amount']}",
+					f"{r['fully_correct']}/{r['truth_lines']}",
 					f"{r['sum_read']} / {r['sum_expected']}",
 					",".join(r["written_totals_matched"]) or "-",
 					r.get("seconds") if r.get("seconds") is not None else "-",

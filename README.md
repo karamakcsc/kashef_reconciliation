@@ -90,6 +90,29 @@ never downloads them: if one isn't in the bench, `install-app` stops with
   - **Image modes:** `whole`, `split`, `strips` (N horizontal strips).
   - Switching to another model (e.g. a Claude reader) is a settings change
     only.
+- **Consensus mode.**
+  - `Second only` (the default) works as before.
+  - `Tie-break` adds a **third reader** (provider, model override, image mode,
+    default `strips`) that reads every page. Per field, the value two readers
+    agree on is used. A line where they don't all agree is flagged "readers
+    disagree" and stays in review.
+  - `Off`: no second reading.
+- **Image preprocessing** (off by default; it made amounts worse on the first
+  real sample): contrast, deskew, crop to the written area, and strip cuts
+  at blank rows.
+- **Read PDF text layer** (off by default): a PDF page with real text is read
+  from its text, without an image.
+- **Plausibility checks** run on every photo or PDF reading and have no
+  setting. They flag:
+  - an amount far from the statement's usual amounts;
+  - an invoice number out of sequence, or read twice;
+  - a date out of order;
+  - a year unlike its neighbours';
+  - a date after the statement's own date;
+  - invoice no. and amount swapped.
+
+  A flagged line always goes to review. A correction of the field clears its
+  flags.
 - **Matching:** amount tolerance (default 0.005), date tolerance (0 days),
   suggestion window (45 days), amount-only window (7 days: the most a pairing
   on amount and date alone may bridge when the two invoice numbers differ and
@@ -238,8 +261,8 @@ never reaches the files.
   photos yet.
 - No one-to-many matching (one payment against a clearing group of invoices).
 - "Our books from ERPNext" is modelled (`our_source = ERPNext`) but not built.
-- PDFs are read as images (up to 15 pages), even with a text layer. CSV and DOCX
-  statements aren't read.
+- PDFs are read as images (up to 15 pages) unless "Read PDF text layer" is on.
+  CSV and DOCX statements aren't read.
 
 ## Tests
 

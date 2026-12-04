@@ -72,6 +72,112 @@ Phase 0 accuracy, one handwritten page:
   cell errors in review rows, at the cost of flagging many cells.
 - Claude readers were not measured yet (no key was available).
 
+### Reading changes of 2026-12-05 (real supplier statements)
+
+Measured with `tools_eval` on a 3-page handwritten statement (39 rows, KRC-2026-00029)
+and re-checked on the 12 Phase 0 readings. Numbers: "Reading evaluation" below.
+
+- **Plausibility checks** (`services/plausibility.py`, pure). A model misreads
+  a digit with `uncertain: false`, and a second model may misread it the same
+  way. These checks compare a line with its neighbours and the statement,
+  the way a person scanning the page notices that something is off. A check
+  never changes a value. Every doubt is in `review.MATCH_FLAGS`, so the line
+  stays in review even when it matches our books exactly. A correction of a
+  field clears the doubts about that field (`FIELD_CHECKS`). The checks:
+  - `amount_outlier`: the amount is ≥ 5× or ≤ 1/5 of the statement's median.
+  - `sequence_break`: across all pages, when the invoice numbers mostly
+    increase, a number outside its two neighbours.
+  - `duplicate_from_reading`: the same invoice no. read twice.
+  - `date_order`: on a page whose dates mostly run forward, a date outside
+    its two neighbours.
+  - `year_outlier`: a single row whose year differs from both its neighbours.
+    Islands of up to 3 rows were tried: the Phase 0 statement really has 3 such
+    rows, so that version doubted correct values.
+  - `after_statement_date`: a date later than the latest date written on the
+    statement's header.
+  - `columns_swapped`: the amount fits the invoice-number sequence where the
+    row's own number doesn't.
+- **Prompt.** The "today is …" hint is gone: on the 3-page statement it pulled
+  2025 rows to 2026, and a 2025 row read as 2026 is still plausible to
+  `year_implausible`. The schema now asks for:
+  - per row: `annotation`, the handwritten note or mark beside the row (✓,
+    «مدفوع», «غير موجود», ditto marks). It is stored on the line and shown,
+    never matched on;
+  - per cell: `outside_column`, which gives `value_outside_column`, a doubt;
+  - every number written outside the table (`written_totals` with
+    `is_total`). Only labelled totals feed the independent check; the rest go
+    to `header_raw` for the reviewer.
+
+  Ditto marks in a cell take the value above, and the raw keeps the mark.
+
+  Two prompt changes were measured and dropped:
+  - **A per-cell digit count (`digits`, for a `digits_count` check).** It made
+    the reader *add* digits: 300 read as 3800, 250 as 2500. Amount accuracy
+    fell from 0.74–0.77 to 0.59–0.69. Removed.
+  - **Dropping "today"** did not stop 2025 being read as 2026: 5 rows in one
+    of two readings. `after_statement_date` catches those rows when the
+    statement's date is written.
+
+  The shape descriptions («c.c7» = 2026) were copied literally by one reader,
+  so the prompt now says they are never output.
+- **Text layer** (`use_pdf_text_layer`, off by default). A PDF page with a
+  real text layer is read from that text, with no image, through kashef_chat's
+  public `file_reader.pdf_page_texts`. That function uses the same rule as the
+  chat. Scanned pages are still read as images.
+- **Preprocessing** (`image_preprocessing`, off by default and not
+  recommended; `preprocess.py`, Pillow only). On the sample it made amounts
+  worse: accuracy 0.31 against 0.69, in 2 of 2 readings. It does a contrast stretch, deskews (±5°, the angle with the
+  sharpest row profile) and crops to the written area, never cutting more than
+  a quarter of the page. Strip cuts are placed at the least-inked row near
+  each even cut, with the vertical rules masked out.
+- **Consensus** (`consensus_mode`):
+  - **Off.**
+  - **Second only** (the default, the behaviour before).
+  - **Tie-break.** A third reader reads every page, by default in zoomed
+    strips. Per field, the value two readers agree on wins; with no
+    majority, the primary's value stays (`normalize.consensus`). A line where
+    the three don't all agree gets `readers_disagree` and stays in review.
+    The votes are kept in `second_read_json`.
+
+  Per-line crops were tried first. Rows could not be found reliably with
+  Pillow alone on the sample: 37, 2 and 15 ink bands for 19, 2 and 18 rows.
+  The third reader therefore reads zoomed strips of the page, not single
+  lines.
+
+#### Measurement, 2026-12-05 (3-page handwritten statement, 39 rows; 60 API calls)
+
+Each setup was read twice unless noted. The three criteria come first:
+- **silent**: a wrong or invented line with no signal at all; in brackets, with
+  no flag that forces review;
+- **correct flagged**: correct lines flagged anyway, the review load;
+- **accuracy**: invoice / date / amount.
+
+All rows include the plausibility checks.
+
+| Setup | Silent (policy) | Correct flagged | Accuracy | s | ~USD |
+|---|---|---|---|---|---|
+| Phase 0 prompt, first reader alone, no checks | 14, 15 | 1, 0 | .92/.85/.77 | 32 | 0.018 |
+| Phase 0 prompt, first reader alone, with checks | 7, 6 | 3, 4 | same | 32 | 0.018 |
+| Final prompt (v2c), first reader alone | 11, 6 | 2, 2 | .92/.85–.77/.69–.77 | 26 | 0.017 |
+| mini split + 4.1 whole, Second only (prompt with digits) | 2 (8), 2 (13) | 18, 16 | .92/.85/.69 | 46–49 | 0.07–0.08 |
+| mini split + 4.1 **split**, Second only (prompt with digits) | 0 (8), 1 (13) | 19, 19 | .92/.85/.69 | 43 | 0.074 |
+| + preprocessing (prompt with digits) | 2 (3), 3 (4) | 5, 4 | .92/.85/**.31** | 41–47 | 0.07 |
+| Tie-break, + 4.1 strips (whole / split second) | 0 (0) ×4 | 21, 21, 23, 22 | .92/.85/.69–.77 | 57–63 | 0.14 |
+| Tie-break, mini split + 4.1 whole + mini strips (once) | 0 (0) | 19 | .97/.77/.64 | 82 | 0.094 |
+
+Findings:
+- **The checks halve the first reader's silent errors at no cost.** What
+  remains is a digit misread that looks right in place: 200→500, 700→750,
+  a day 12→14. No single-reader check can see those.
+- **Tie-break had no silent error in 5 of 5 readings.** But the OpenAI
+  readers rarely agree all three, so nearly every line stays in review.
+  It is not a default until a stronger independent reader (Claude) is
+  measured.
+- **A second reader in split mode still let one wrong line through** (30
+  read as 300 by both).
+- **Written totals were never read.** Annotations were seen on 8–25 of the
+  38 annotated rows, varying from run to run.
+
 ## Spreadsheets and sides
 
 - **Formats.** A Kashef Statement Format is matched by header signature; SAP
@@ -414,7 +520,8 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
 
 - Debit/credit ledgers are read as spreadsheets only (not from photos); no one-to-many matching, and no ERPNext
   source for our books (modelled, not built).
-- PDFs are read as images (up to 15 pages); CSV and DOCX statements aren't read.
+- PDFs are read as images (up to 15 pages) unless `use_pdf_text_layer` is on;
+  CSV and DOCX statements aren't read.
 - Unattached page images aren't removed when a statement is deleted.
 - The second reader (gpt-4.1, whole page) flags many cells.
 

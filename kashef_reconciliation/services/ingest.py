@@ -24,7 +24,7 @@ import frappe
 from frappe import _
 from kashef_chat.utils import file_reader
 
-from kashef_reconciliation.services import extract, normalize, permissions, settings
+from kashef_reconciliation.services import extract, normalize, permissions, plausibility, settings
 from kashef_reconciliation.services import side as sides
 from kashef_reconciliation.services.permissions import RECON, STATEMENT
 
@@ -354,9 +354,12 @@ def _read_images(user, st):
 	content = file_reader.read_file_bytes(file_doc)
 	ext = file_reader.file_extension(file_doc.file_name or st.source_file)
 	_page_count, images = extract.page_images(content, ext)
+	cfg = settings.get()
+	images = extract.prepare_images(images, cfg.get("image_preprocessing"))
+	texts = file_reader.pdf_page_texts(content)[1] if ext == "pdf" and cfg.get("use_pdf_text_layer") else None
 
 	primary = settings.reader("primary")
-	pages = extract.read_pages(images, primary)
+	pages = extract.read_pages(images, primary, texts)
 	failed = [p for p in pages if p["error"]]
 	if failed:
 		for p in failed:
@@ -369,12 +372,12 @@ def _read_images(user, st):
 	st.reader_model = f"{primary['row'].provider_name}: {primary['model']} ({primary['mode']})"
 	_save_units(st, pages, "primary")
 
-	second_outputs = None
+	second_outputs = third_outputs = None
 	st.second_reader_model = None
-	cfg = settings.get()
-	if cfg.enable_second_read:
+	consensus = settings.consensus_mode()
+	if consensus in ("Second only", "Tie-break"):
 		second_reader = settings.reader("second")
-		pages2 = extract.read_pages(images, second_reader)
+		pages2 = extract.read_pages(images, second_reader, texts)
 		if any(p["error"] for p in pages2):
 			# The second read only highlights cells; losing it is not fatal.
 			frappe.log_error(
@@ -388,12 +391,29 @@ def _read_images(user, st):
 			st.second_reader_model = f"{second_reader['model']} ({second_reader['mode']})"
 		_publish(user, st, "second_done", 85)
 
+	if consensus == "Tie-break" and second_outputs:
+		third_reader = settings.reader("third")
+		pages3 = extract.read_pages(images, third_reader, texts)
+		if any(p["error"] for p in pages3):
+			# Without the third reading the lines fall back to "Second only".
+			frappe.log_error(
+				title=f"Kashef Reconciliation: third read of {st.name}",
+				message=json.dumps([p["error"] for p in pages3]),
+			)
+		else:
+			third_outputs = [
+				{"page": p["page"], "parts": len(p["parts"]), "output": p["output"]} for p in pages3
+			]
+			st.second_reader_model += f"; tie-break {third_reader['model']} ({third_reader['mode']})"
+		_publish(user, st, "third_done", 92)
+
 	# Every page output is kept as read, so a better normalization rule can be
 	# re-applied later without paying for the reading again (renormalize()).
 	st.reading_raw = json.dumps(
 		{
 			"primary": [{"page": p["page"], "parts": len(p["parts"]), "output": p["output"]} for p in pages],
 			"second": second_outputs,
+			"third": third_outputs,
 		},
 		ensure_ascii=False,
 	)
@@ -420,6 +440,13 @@ def _lines_from_raw(user, st):
 	second = (
 		{"lines": lines_of(raw["second"])[0], "model": st.second_reader_model} if raw.get("second") else None
 	)
+	if second and raw.get("third"):
+		# Tie-break: the value two of three readers agree on; lines where they
+		# don't all agree stay in review (readers_disagree).
+		lines, disagree, votes = normalize.consensus(lines, second["lines"], lines_of(raw["third"])[0])
+		for i in disagree:
+			lines[i]["check_flags"] = [*(lines[i].get("check_flags") or []), "readers_disagree"]
+		second["votes"] = votes
 
 	# On poc the model returned the whole letterhead (name, activity, address,
 	# mobile) as the party name, so the name is cut out here and the full
@@ -433,13 +460,19 @@ def _lines_from_raw(user, st):
 		st.supplier = name
 
 	written = next((i["written_total"] for i in info if i.get("written_total") is not None), None)
+	# The latest date any page header gives: a misread too early would flag
+	# correct lines as after the statement; one too late only weakens the check.
+	stated = [normalize.parse_date(i.get("header", {}).get("date_raw") or "") for i in info]
+	stated = max((d for d in stated if d), default=None)
 	balance_breaks = set()
 	for page in {l["page"] for l in lines}:
 		idx = [i for i, l in enumerate(lines) if l["page"] == page]
 		breaks = normalize.running_balance_breaks([lines[i] for i in idx])
 		if breaks is not None:
 			balance_breaks.update(idx[b] for b in breaks)
-	_store_lines(st, lines, written_total=written, balance_breaks=balance_breaks, second=second)
+	_store_lines(
+		st, lines, written_total=written, balance_breaks=balance_breaks, second=second, statement_date=stated
+	)
 	_set_status(st, "Ready")
 
 
@@ -500,9 +533,14 @@ def _save_units(st, pages, reader):
 # ---------------------------------------------------------------- storing
 
 
-def _store_lines(st, lines, written_total=None, check=None, balance_breaks=(), second=None):
+def _store_lines(
+	st, lines, written_total=None, check=None, balance_breaks=(), second=None, statement_date=None
+):
 	today = frappe.utils.getdate(st.creation)
 	window = settings.get().year_window_days or 730
+	# Doubts a person would have scanning the page (plausibility.py). Readings
+	# only: a spreadsheet's values are exact.
+	doubts = plausibility.check(lines, statement_date) if st.source_type == "Image/PDF" else {}
 	st.set("lines", [])
 	second_values = normalize.second_read_values(lines, second["lines"]) if second else {}
 	second_json = {}
@@ -523,6 +561,7 @@ def _store_lines(st, lines, written_total=None, check=None, balance_breaks=(), s
 			flags.append("balance_break")
 		# Flags normalize already raised on the line (invoice_is_amount).
 		flags += [f for f in (l.get("check_flags") or []) if f not in flags]
+		flags += [f for f in doubts.get(i, []) if f not in flags]
 		row = st.append(
 			"lines",
 			{
@@ -542,6 +581,7 @@ def _store_lines(st, lines, written_total=None, check=None, balance_breaks=(), s
 				"struck": 1 if l.get("struck") else 0,
 				"description": (l.get("description") or "")[:500],
 				"remarks": (l.get("remarks") or "")[:500],
+				"annotation": (l.get("annotation") or "")[:500] or None,
 				"uncertain_fields": ",".join(l.get("uncertain_fields") or []),
 				"check_flags": ",".join(flags),
 			},
@@ -550,6 +590,9 @@ def _store_lines(st, lines, written_total=None, check=None, balance_breaks=(), s
 			second_json[row.line_no] = {
 				k: (str(v) if v is not None else None) for k, v in second_values.get(i, {}).items()
 			}
+			if (second.get("votes") or {}).get(i):
+				# [primary, second, third] per disputed field, for the reviewer.
+				second_json[row.line_no]["votes"] = second["votes"][i]
 	st.second_read_json = json.dumps({"model": second["model"], "lines": second_json}) if second else None
 	refresh_totals(st, written_total=written_total, check=check, fresh=True)
 

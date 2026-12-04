@@ -15,6 +15,7 @@ import unittest
 from datetime import date
 
 from kashef_reconciliation import tools_eval
+from kashef_reconciliation.services import normalize, plausibility
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures", "handwritten_3p")
 TODAY = date(2026, 12, 5)
@@ -30,8 +31,12 @@ class TestEvalScorer(unittest.TestCase):
 	def setUpClass(cls):
 		cls.gt = load("ground_truth.json")
 		cls.raw = load("stored_gpt-4.1-mini_split__gpt-4.1_whole.json")
-		cls.primary, _info, cls.written = tools_eval.lines_of_outputs(cls.raw["primary"])
+		cls.primary, info, cls.written = tools_eval.lines_of_outputs(cls.raw["primary"])
+		cls.stated = tools_eval.statement_date_of(info)
 		cls.second = tools_eval.lines_of_outputs(cls.raw["second"])[0]
+		fresh = load("fresh_gpt-4.1-mini_split__gpt-4.1_whole.json")
+		cls.fresh, info, _w = tools_eval.lines_of_outputs(fresh["primary"])
+		cls.fresh_stated = tools_eval.statement_date_of(info)
 
 	def test_ground_truth_is_consistent(self):
 		self.assertEqual(len(self.gt["rows"]), 39)
@@ -44,11 +49,11 @@ class TestEvalScorer(unittest.TestCase):
 
 	def test_unflagged_wrong_line_is_silent(self):
 		lines = [dict(t) for t in tools_eval.truth_lines(self.gt)]
-		lines[0]["amount"] = lines[0]["amount"] * 10
-		r = tools_eval.score(lines, self.gt, today=TODAY)
+		lines[0]["amount"] = lines[0]["amount"] + 100
+		r = tools_eval.score(lines, self.gt, today=TODAY, checks=())
 		self.assertEqual((r["wrong_lines"], r["silent_errors"]), (1, 1))
 		lines[0]["uncertain_fields"] = ["amount"]
-		r = tools_eval.score(lines, self.gt, today=TODAY)
+		r = tools_eval.score(lines, self.gt, today=TODAY, checks=())
 		self.assertEqual((r["wrong_lines"], r["silent_errors"], r["flagged_wrong"]), (1, 0, 1))
 
 	def test_dropped_and_invented_lines(self):
@@ -60,16 +65,158 @@ class TestEvalScorer(unittest.TestCase):
 		self.assertEqual(r["silent_errors"], 1)
 
 	def test_baseline_with_second_reader(self):
-		r = tools_eval.score(self.primary, self.gt, self.second, TODAY)
+		r = tools_eval.score(self.primary, self.gt, self.second, TODAY, checks=())
 		self.assertEqual((r["fully_correct"], r["wrong_lines"], r["silent_errors"]), (22, 17, 0))
 		# The second reader disagrees with almost every line, right or wrong:
 		# no silent error, but no signal either.
 		self.assertEqual(r["flagged_correct"], 20)
 
 	def test_baseline_primary_alone(self):
-		r = tools_eval.score(self.primary, self.gt, None, TODAY)
+		"""Phase 0 baseline: 14 and 15 silent errors with the first reader alone."""
+		r = tools_eval.score(self.primary, self.gt, None, TODAY, checks=())
 		self.assertEqual((r["fully_correct"], r["wrong_lines"], r["silent_errors"]), (22, 17, 14))
+		r = tools_eval.score(self.fresh, self.gt, None, TODAY, checks=())
+		self.assertEqual(r["silent_errors"], 15)
+
+	def test_plausibility_checks_on_primary_alone(self):
+		"""The plausibility checks halve the silent errors of the first reader
+		alone without a second reading (2026-12-05: 14 -> 7, 15 -> 6), and raise
+		few doubts on correct lines."""
+		r = tools_eval.score(self.primary, self.gt, None, TODAY, statement_date=self.stated)
+		self.assertLessEqual(r["silent_errors"], 7)
+		self.assertLessEqual(r["flagged_correct"], 3)
+		r = tools_eval.score(self.fresh, self.gt, None, TODAY, statement_date=self.fresh_stated)
+		self.assertLessEqual(r["silent_errors"], 6)
+		self.assertLessEqual(r["flagged_correct"], 4)
+
+	def test_checks_on_the_truth(self):
+		"""Doubts the checks raise on the confirmed values themselves (cost)."""
+		truth = [dict(t) for t in tools_eval.truth_lines(self.gt)]
+		flags = plausibility.check(truth, date(2026, 6, 27))
+		flagged = {c: sum(c in f for f in flags.values()) for c in plausibility.CHECKS}
+		self.assertEqual(flagged["after_statement_date"], 0)
+		self.assertEqual(flagged["year_outlier"], 0)
+		self.assertEqual(flagged["columns_swapped"], 0)
+		self.assertEqual(flagged["duplicate_from_reading"], 0)
+		self.assertLessEqual(len(flags), 7)
+
+
+def L(inv, d, amount, page=1, **kw):
+	return {
+		"page": page,
+		"invoice_no": inv,
+		"doc_date": date.fromisoformat(d) if d else None,
+		"amount": normalize.parse_amount(str(amount)) if amount is not None else None,
+		**kw,
+	}
+
+
+class TestPlausibility(unittest.TestCase):
+	def flags(self, lines, stated=None):
+		return {i: set(f) for i, f in plausibility.check(lines, stated).items()}
+
+	def test_sequence_break_and_duplicate(self):
+		lines = [L(str(n), "2026-04-01", 100) for n in (10, 11, 12, 19, 14, 15, 15, 17)]
+		f = self.flags(lines)
+		self.assertIn("sequence_break", f[3])
+		self.assertEqual({i for i, x in f.items() if "duplicate_from_reading" in x}, {5, 6})
+
+	def test_sequence_runs_across_pages(self):
+		lines = [L(str(n), "2026-04-01", 100, page=1) for n in (10, 11, 12)]
+		lines += [L("480", "2026-04-02", 13, page=2), L(str(14), "2026-04-02", 100, page=2)]
+		lines += [L(str(n), "2026-04-03", 100, page=3) for n in (15, 16)]
+		f = self.flags(lines)
+		self.assertIn("sequence_break", f[3])
+		self.assertIn("columns_swapped", f[3])
+
+	def test_no_sequence_no_flag(self):
+		lines = [L(str(n), "2026-04-01", 100) for n in (50, 3, 71, 12, 9, 88)]
+		self.assertFalse(any("sequence_break" in x for x in self.flags(lines).values()))
+
+	def test_amount_outlier(self):
+		amounts = (300, 400, 3000, 250, 450, 500)
+		lines = [L(str(n), "2026-04-01", a) for n, a in enumerate(amounts, 1)]
+		self.assertEqual({i for i, x in self.flags(lines).items() if "amount_outlier" in x}, {2})
+
+	def test_year_island_and_after_statement(self):
+		years = ("2025-08-01", "2025-08-02", "2026-08-03", "2025-08-04", "2025-08-05")
+		lines = [L(str(i), d, 100) for i, d in enumerate(years, 1)]
+		f = self.flags(lines, date(2026, 6, 27))
+		self.assertIn("year_outlier", f[2])
+		self.assertIn("after_statement_date", f[2])
+		self.assertEqual(set(f), {2})
+
+	def test_one_year_change_is_not_an_island(self):
+		days = ("2025-11-01", "2025-12-01", "2025-12-20", "2026-01-05", "2026-02-01", "2026-03-01")
+		lines = [L(str(i), d, 100) for i, d in enumerate(days, 1)]
+		self.assertEqual(self.flags(lines, date(2026, 6, 27)), {})
+
+	def test_date_order(self):
+		days = ("2026-03-01", "2026-03-05", "2026-03-30", "2026-03-10", "2026-03-12", "2026-03-15")
+		lines = [L(str(i), d, 100) for i, d in enumerate(days, 1)]
+		self.assertEqual({i for i, x in self.flags(lines).items() if "date_order" in x}, {2})
+
+
+class TestReadingFields(unittest.TestCase):
+	def test_annotation_ditto_outside(self):
+		cell = lambda col, v, **kw: {"column": col, "value": v, "uncertain": False, **kw}  # noqa: E731
+		cols = ["رقم الفاتورة", "تاريخ الفاتورة", "قيمة الفاتورة"]
+		output = {
+			"columns_raw": cols,
+			"rows": [
+				{
+					"cells": [cell(cols[0], "119"), cell(cols[1], "2026/5/16"), cell(cols[2], "300")],
+					"struck": False,
+					"annotation": "موجود",
+				},
+				{
+					"cells": [
+						cell(cols[0], "120"),
+						cell(cols[1], "〃"),
+						cell(cols[2], "300", outside_column=True),
+					],
+					"struck": False,
+					"annotation": "//",
+				},
+			],
+			"written_totals": [
+				{"label": "", "value_raw": "10088", "is_total": False},
+				{"label": "المجموع", "value_raw": "600", "is_total": True},
+			],
+		}
+		lines, _roles = normalize.lines_from_reading(output)
+		self.assertEqual([l["annotation"] for l in lines], ["موجود", "موجود"])
+		self.assertEqual(lines[1]["doc_date"], date(2026, 5, 16))
+		self.assertEqual(lines[1]["doc_date_raw"], "〃")
+		self.assertEqual(lines[1]["check_flags"], ["value_outside_column"])
+		self.assertEqual(normalize.written_total(output), 600)
 
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class TestConsensus(unittest.TestCase):
+	def test_two_of_three_wins_and_disagreement_is_kept(self):
+		p = [L("94", "2026-03-30", 150), L("95", "2026-03-30", 400), L("96", "2026-03-30", 700)]
+		s = [L("94", "2026-03-30", 1500), L("95", "2026-03-30", 400), L("96", "2026-03-31", 700)]
+		t = [L("94", "2026-03-30", 1500), L("95", "2026-03-30", 400), L("96", "2026-03-30", 700)]
+		lines, disagree, votes = normalize.consensus(p, s, t)
+		self.assertEqual(lines[0]["amount"], normalize.parse_amount("1500"))
+		self.assertEqual(lines[2]["doc_date"], date(2026, 3, 30))
+		self.assertEqual(disagree, {0, 2})
+		self.assertEqual(votes[0]["amount"], ["150.000", "1500.000", "1500.000"])
+		self.assertNotIn(1, votes)
+
+	def test_no_majority_keeps_primary(self):
+		p, s, t = [L("1", "2026-01-01", 100)], [L("1", "2026-01-01", 200)], [L("1", "2026-01-01", 300)]
+		lines, disagree, _ = normalize.consensus(p, s, t)
+		self.assertEqual(lines[0]["amount"], normalize.parse_amount("100"))
+		self.assertEqual(disagree, {0})
+
+	def test_third_reader_catches_shared_misread(self):
+		"""Primary and second agree on a wrong value; the third disagrees, so the
+		line is not trusted (readers_disagree) though the value stays."""
+		p, s, t = [L("1", "2026-01-01", 500)], [L("1", "2026-01-01", 500)], [L("1", "2026-01-01", 200)]
+		lines, disagree, _ = normalize.consensus(p, s, t)
+		self.assertEqual((lines[0]["amount"], disagree), (normalize.parse_amount("500"), {0}))

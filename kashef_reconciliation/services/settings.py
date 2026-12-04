@@ -35,6 +35,9 @@ def reader(which="primary"):
 	if which == "second":
 		row = _provider_row(s.second_reader_provider or s.primary_reader_provider)
 		model, mode = s.second_model_override, s.second_image_mode or "whole"
+	elif which == "third":
+		row = _provider_row(s.get("third_reader_provider") or s.primary_reader_provider)
+		model, mode = s.get("third_model_override"), s.get("third_image_mode") or "strips"
 	else:
 		row = _provider_row(s.primary_reader_provider)
 		model, mode = s.primary_model_override, s.primary_image_mode or "split"
@@ -44,7 +47,19 @@ def reader(which="primary"):
 		"mode": mode,
 		"timeout": s.reader_timeout_sec or 120,
 		"strips": max(2, s.strips_count or 3),
+		"adaptive": bool(s.get("image_preprocessing")),
 	}
+
+
+def consensus_mode():
+	"""Off / Second only / Tie-break. "Second only" (the default) is the
+	behaviour before the setting existed: the second reading runs when
+	enable_second_read is on and only highlights cells."""
+	s = get()
+	mode = s.get("consensus_mode") or "Second only"
+	if mode == "Second only" and not s.enable_second_read:
+		return "Off"
+	return mode
 
 
 def match_cfg():

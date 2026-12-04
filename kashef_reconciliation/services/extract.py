@@ -19,7 +19,7 @@ from frappe import _
 from kashef_chat.llm.factory import get_provider
 from kashef_chat.utils import file_reader
 
-from kashef_reconciliation.services import normalize
+from kashef_reconciliation.services import normalize, preprocess
 
 PAGE_WORKERS = 4
 MAX_OUTPUT_TOKENS = 16000
@@ -31,10 +31,13 @@ TRANSCRIBE_TABLE_JSON_PROMPT = """You are a meticulous document transcriber for 
 
 {parts_note}• header: the party's own name only — the person or company, without its activity, address or phone (party_name_raw); the whole printed letterhead as it appears, line by line (letterhead_raw); the document title (doc_title); the handwritten or printed date field (date_raw, "" if blank); and any addressee (addressee_raw, "" if none).
 • columns_raw: the table's column headers exactly as printed, right-to-left order as they appear (e.g. "ت", "رقم الفاتورة", ...).
-• rows: one entry per table row that contains any mark, top-to-bottom. Skip completely empty ruled lines. cells: one {column, value, uncertain} per NON-EMPTY cell, where column is copied exactly from columns_raw.
+• rows: one entry per table row that contains any mark, top-to-bottom. Skip completely empty ruled lines. cells: one {column, value, uncertain, outside_column} per NON-EMPTY cell, where column is copied exactly from columns_raw.
 • uncertain: true if you are not sure of that cell's reading. Be honest — a wrong value with uncertain=false is the worst outcome.
+• outside_column: true if the value is written outside its column's lines (in the margin, across a line, squeezed beside another column) and you placed it in this column yourself.
+• A ditto mark (〃, ״, " or a short repeated stroke meaning "same as above") in a cell: write the mark itself as the value, never the value above it.
 • struck: true if the row is crossed out.
-• written_totals: any total/المجموع field: {"label": ..., "value_raw": ...}; value_raw "" if the field is empty.
+• annotation: any handwritten note or mark that belongs to the row but is not a table value — a tick ✓, a word like "مدفوع" or "موجود", a word in the margin beside the row, a bracket joining rows — written as it appears, ditto marks included; "" if none. Never put an annotation into a cell, and never put a cell value into the annotation.
+• written_totals: every number written on the page outside the table rows — a total/المجموع field, a sum or note written below the table or in a margin: {"label": the words written next to it ("" if none), "value_raw": the number as written ("" if the field is empty), "is_total": true only if it is labelled as the total of the table (المجموع, الإجمالي, Total)}.
 
 Writing values "as written":
 • Write digits as Western 0-9, one output digit per handwritten digit. Keep separators exactly as written: "/" in dates, "," or "." in amounts. Do NOT reformat dates and do NOT add or remove decimals.
@@ -42,8 +45,16 @@ Writing values "as written":
   – ٠ (zero) is written as a small DOT: "٣.." = 300, "١٥.." = 1500, "c.." = 200. A dot after a digit is a zero digit — output it as 0, never as a decimal point. A decimal separator in this kind of document is usually a comma "," — output it as ",".
   – ٥ (five) is a small CIRCLE like "o"/"0": "co." = 250, "o." = 50.
   – ٢ (two) looks like "c" or "<"; ٣ like "w"/"m" (two or three teeth on top); ٤ like "ε"; ٦ like "7"; ٧ like "V"; ٨ like "Λ"; ٩ like "9".
-  – So a year written "c.c7" is ٢٠٢٦ = 2026, and "c.co" is ٢٠٢٥ = 2025. Today is {today}: document dates are almost always within the past ~2 years, so a year that reads like 2006/2005 is really 2026/2025.
+  – So a year written "c.c7" is ٢٠٢٦ = 2026, and "c.co" is ٢٠٢٥ = 2025; a year that reads like 2006/2005 is really 2026/2025.
+  – These shapes are only to help you recognise the digits: never output letters such as "c", "o", "w" or dots in place of digits. A value contains only digits, separators and any word written in the cell.
+  – Decode the year's last digit like any other digit, row by row. A statement often spans two years: do not assume every row has the same year or the current year.
 • Never invent a value and never skip a row."""
+
+TEXT_NOTE = (
+	"• This page has a text layer. Instead of an image you get its text below, between <page_text> "
+	"markers, laid out roughly as on the page. Read the table from it with the same rules; set "
+	"uncertain=true where the layout leaves a cell's column unclear.\n"
+)
 
 PARTS_NOTE = (
 	"• The {n} images are overlapping horizontal parts of the same page, top to bottom. Merge them and "
@@ -53,11 +64,12 @@ PARTS_NOTE = (
 _CELL = {
 	"type": "object",
 	"additionalProperties": False,
-	"required": ["column", "value", "uncertain"],
+	"required": ["column", "value", "uncertain", "outside_column"],
 	"properties": {
 		"column": {"type": "string"},
 		"value": {"type": "string"},
 		"uncertain": {"type": "boolean"},
+		"outside_column": {"type": "boolean"},
 	},
 }
 PAGE_SCHEMA = {
@@ -80,8 +92,12 @@ PAGE_SCHEMA = {
 			"items": {
 				"type": "object",
 				"additionalProperties": False,
-				"required": ["cells", "struck"],
-				"properties": {"cells": {"type": "array", "items": _CELL}, "struck": {"type": "boolean"}},
+				"required": ["cells", "struck", "annotation"],
+				"properties": {
+					"cells": {"type": "array", "items": _CELL},
+					"struck": {"type": "boolean"},
+					"annotation": {"type": "string"},
+				},
 			},
 		},
 		"written_totals": {
@@ -89,8 +105,12 @@ PAGE_SCHEMA = {
 			"items": {
 				"type": "object",
 				"additionalProperties": False,
-				"required": ["label", "value_raw"],
-				"properties": {"label": {"type": "string"}, "value_raw": {"type": "string"}},
+				"required": ["label", "value_raw", "is_total"],
+				"properties": {
+					"label": {"type": "string"},
+					"value_raw": {"type": "string"},
+					"is_total": {"type": "boolean"},
+				},
 			},
 		},
 	},
@@ -151,34 +171,52 @@ def page_images(content, ext):
 	return 1, [file_reader.load_image(content)]
 
 
-def split_parts(image, mode, strips=3):
+def split_parts(image, mode, strips=3, adaptive=False):
 	"""[(part_label, PIL image)] for an image mode: whole / split (top+bottom with
-	SPLIT_OVERLAP, as in Phase 0) / strips (n overlapping horizontal strips)."""
+	SPLIT_OVERLAP, as in Phase 0) / strips (n overlapping horizontal strips).
+	adaptive: cut at the least-inked row near each even cut (preprocess.quiet_cuts),
+	with half the overlap, so a cut rarely runs through a handwritten row."""
 	if mode == "whole":
 		return [("whole", image)]
 	n = 2 if mode == "split" else max(2, strips)
 	width, height = image.size
-	overlap = int(height * SPLIT_OVERLAP)
-	step = height / n
+	if adaptive:
+		overlap = int(height * SPLIT_OVERLAP / 2)
+		edges = [0, *preprocess.quiet_cuts(image, n), height]
+	else:
+		overlap = int(height * SPLIT_OVERLAP)
+		edges = [int(k * height / n) for k in range(n + 1)]
 	parts = []
 	for k in range(n):
-		top = max(0, int(k * step) - overlap)
-		bottom = min(height, int((k + 1) * step) + overlap)
+		top = max(0, edges[k] - overlap)
+		bottom = min(height, edges[k + 1] + overlap)
 		label = ("top", "bottom")[k] if n == 2 else f"strip {k + 1}"
 		parts.append((label, image.crop((0, top, width, bottom))))
 	return parts
 
 
-def read_pages(images, reader):
-	"""One structured request per page, in parallel. Returns [{"output", "parts", "error"}] in page order."""
+def prepare_images(images, enabled):
+	"""Preprocessed page images when the setting is on (preprocess.prepare)."""
+	return [preprocess.prepare(im)[0] for im in images] if enabled else images
+
+
+def read_pages(images, reader, texts=None):
+	"""One structured request per page, in parallel. Returns [{"output", "parts", "error"}] in page order.
+	texts: optional [text or None] per page (file_reader.pdf_page_texts); a page
+	with text is read from its text layer, without an image."""
 	llm = get_provider(reader["row"], model=reader["model"], timeout=reader["timeout"])
-	today = frappe.utils.today()
 	jobs = []
 	for page_no, image in enumerate(images, 1):
-		parts = split_parts(image, reader["mode"], reader["strips"])
+		text = (texts or [None] * len(images))[page_no - 1]
+		if text:
+			prompt = TRANSCRIBE_TABLE_JSON_PROMPT.replace("{parts_note}", TEXT_NOTE)
+			prompt += f"\n\n<page_text>\n{text}\n</page_text>"
+			jobs.append((page_no, [("text", None)], [], prompt))
+			continue
+		parts = split_parts(image, reader["mode"], reader["strips"], reader.get("adaptive", False))
 		jpegs = [file_reader.image_to_jpeg(img) for _, img in parts]
 		note = PARTS_NOTE.replace("{n}", str(len(parts))) if len(parts) > 1 else ""
-		prompt = TRANSCRIBE_TABLE_JSON_PROMPT.replace("{today}", today).replace("{parts_note}", note)
+		prompt = TRANSCRIBE_TABLE_JSON_PROMPT.replace("{parts_note}", note)
 		jobs.append((page_no, parts, jpegs, prompt))
 
 	def run(job):
@@ -215,6 +253,13 @@ def lines_from_pages(pages):
 				"page": page["page"],
 				"roles": roles,
 				"written_total": normalize.written_total(page["output"]),
+				# Every number written outside the table rows, as read (label,
+				# value_raw, is_total): shown to the reviewer, never summed.
+				"written_numbers": [
+					{k: w.get(k) for k in ("label", "value_raw", "is_total")}
+					for w in page["output"].get("written_totals") or []
+					if (w.get("value_raw") or "").strip()
+				],
 				"header": page["output"].get("header") or {},
 				"dedup_dropped": dropped,
 				"rows": len(page_lines),

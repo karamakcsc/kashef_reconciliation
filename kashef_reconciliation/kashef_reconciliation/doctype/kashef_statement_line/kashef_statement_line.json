@@ -24,6 +24,7 @@
   "struck",
   "description",
   "remarks",
+  "annotation",
   "checks_section",
   "uncertain_fields",
   "second_read_mismatch_fields",
@@ -161,6 +162,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "annotation",
+   "fieldtype": "Small Text",
+   "label": "Annotation",
+   "read_only": 1,
+   "description": "Handwritten note or mark beside the row on the source (a tick, \"paid\", \"not found\"), as read. Shown to the reviewer; not used for matching."
+  },
+  {
    "fieldname": "checks_section",
    "fieldtype": "Section Break",
    "label": "Checks"
@@ -181,7 +189,7 @@
   },
   {
    "fieldname": "check_flags",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "label": "Check Flags",
    "read_only": 1
   },
@@ -212,7 +220,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-05 12:00:00.000000",
+ "modified": "2026-12-05 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Statement Line",

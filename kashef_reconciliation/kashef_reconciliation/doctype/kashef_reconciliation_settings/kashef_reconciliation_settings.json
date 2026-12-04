@@ -15,6 +15,12 @@
   "second_image_mode",
   "strips_count",
   "reader_timeout_sec",
+  "consensus_mode",
+  "third_reader_provider",
+  "third_model_override",
+  "third_image_mode",
+  "image_preprocessing",
+  "use_pdf_text_layer",
   "matching_section",
   "amount_tolerance",
   "date_tolerance_days",
@@ -93,6 +99,51 @@
    "default": "120"
   },
   {
+   "fieldname": "consensus_mode",
+   "fieldtype": "Select",
+   "label": "Consensus Mode",
+   "options": "Off\nSecond only\nTie-break",
+   "default": "Second only",
+   "description": "Second only: the second reading (if enabled above) only highlights cells where it differs. Tie-break: a third reader also reads every page; per field the value two readers agree on is used, and a line where the readers don't all agree gets the readers_disagree flag and stays in review. Off: no second reading."
+  },
+  {
+   "fieldname": "third_reader_provider",
+   "fieldtype": "Data",
+   "label": "Third Reader Provider",
+   "depends_on": "eval:doc.consensus_mode=='Tie-break'",
+   "description": "Provider name of an enabled row in Kashef Chat Settings. Empty: the primary reader's provider."
+  },
+  {
+   "fieldname": "third_model_override",
+   "fieldtype": "Data",
+   "label": "Third Model Override",
+   "depends_on": "eval:doc.consensus_mode=='Tie-break'",
+   "description": "Empty: the provider row's model."
+  },
+  {
+   "fieldname": "third_image_mode",
+   "fieldtype": "Select",
+   "label": "Third Image Mode",
+   "options": "whole\nsplit\nstrips",
+   "default": "strips",
+   "depends_on": "eval:doc.consensus_mode=='Tie-break'",
+   "description": "strips: the page in zoomed horizontal strips (Strips Count)."
+  },
+  {
+   "fieldname": "image_preprocessing",
+   "fieldtype": "Check",
+   "label": "Image Preprocessing",
+   "default": "0",
+   "description": "Before reading: contrast stretch, deskew, crop to the written area, and strip cuts at blank rows instead of fixed heights."
+  },
+  {
+   "fieldname": "use_pdf_text_layer",
+   "fieldtype": "Check",
+   "label": "Read PDF Text Layer",
+   "default": "0",
+   "description": "A PDF page with a real text layer is read from its text, without an image. Scanned pages are still read as images."
+  },
+  {
    "fieldname": "matching_section",
    "fieldtype": "Section Break",
    "label": "Matching"
@@ -156,7 +207,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 10:00:00.000000",
+ "modified": "2026-12-05 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Reconciliation Settings",

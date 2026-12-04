@@ -114,7 +114,9 @@ def parse_date(raw, fmt="auto"):
 
 
 # Amount cells often carry the currency ("٣٨٠٠ دينار" on a real statement, Phase 1).
-CURRENCY_WORDS = re.compile(r"(دينار|دنانير|د\.?\s?[اأ]\.?|فلس|ريال|درهم|دولار|jod|jd|usd|\$)", re.IGNORECASE)
+# "Same as above" marks; a lone "/" is not one (invoice numbers are written "86/").
+DITTO = re.compile(r"^\s*(〃|״|\"|''|“|”|//|=|-{2,}|ـ{2,})\s*$")
+CURRENCY_WORDS = re.compile(r"(دينار|دينا\b|دنانير|د\.?\s?[اأ]\.?|فلس|ريال|درهم|دولار|jod|jd|usd|\$)", re.IGNORECASE)
 
 
 # ---------------------------------------------------------------- side signals
@@ -240,6 +242,8 @@ def lines_from_reading(output, page=1, unit_label=None):
 	"""Normalized lines from one page's structured reading."""
 	roles = assign_roles(output)
 	lines = []
+	above = {}  # role -> the last value written, for ditto marks
+	note_above = ""
 	for idx, row in enumerate(output.get("rows") or [], 1):
 		cells = {c.get("column"): c for c in row.get("cells") or []}
 
@@ -247,12 +251,28 @@ def lines_from_reading(output, page=1, unit_label=None):
 			cell = cells.get(roles[role]) if roles[role] else None
 			return (cell or {}).get("value") or "", bool((cell or {}).get("uncertain"))
 
+		def value(role, raw):
+			# A ditto mark means the value above; the raw keeps the mark.
+			if DITTO.match(raw or ""):
+				return above.get(role, "")
+			if raw:
+				above[role] = raw
+			return raw
+
 		inv_raw, inv_u = get("invoice")
 		date_raw, date_u = get("date")
 		amt_raw, amt_u = get("amount")
 		bal_raw, _ = get("balance")
 		if not (inv_raw or date_raw or amt_raw):
 			continue
+		inv_val, date_val, amt_val = value("invoice", inv_raw), value("date", date_raw), value("amount", amt_raw)
+		outside = any(
+			(cells.get(roles[r]) or {}).get("outside_column") for r in ("invoice", "date", "amount") if roles[r]
+		)
+		note = (row.get("annotation") or "").strip()
+		if DITTO.match(note):
+			note = note_above
+		note_above = note
 		used = {roles[r] for r in ("invoice", "date", "amount", "balance") if roles[r]}
 		remarks = " ".join(
 			(c.get("value") or "").strip()
@@ -265,17 +285,19 @@ def lines_from_reading(output, page=1, unit_label=None):
 				"unit_label": unit_label or f"Page {page}",
 				"row_index": idx,
 				"invoice_no_raw": inv_raw,
-				"invoice_no": parse_invoice(inv_raw),
+				"invoice_no": parse_invoice(inv_val),
 				"doc_date_raw": date_raw,
-				"doc_date": parse_date(date_raw),
+				"doc_date": parse_date(date_val),
 				"amount_raw": amt_raw,
-				"amount": parse_amount(amt_raw),
+				"amount": parse_amount(amt_val),
+				"annotation": note[:500],
 				"balance": parse_amount(bal_raw) if bal_raw else None,
 				"uncertain_fields": [
 					f for f, u in (("invoice_no", inv_u), ("doc_date", date_u), ("amount", amt_u)) if u
 				],
 				"struck": bool(row.get("struck")),
 				"remarks": remarks[:500],
+				"check_flags": ["value_outside_column"] if outside else [],
 			}
 		)
 		drop_amount_invoice(lines[-1])
@@ -346,6 +368,43 @@ def second_read_values(primary, second):
 		j = pairs.get(i)
 		out[i] = {f: (second[j].get(f) if j is not None else None) for f in FIELDS}
 	return out
+
+
+def consensus(primary, second, third):
+	"""Tie-break by a third, independent reading (consensus_mode "Tie-break").
+	Each reading is aligned to the primary by row order. Per field, the value two
+	readers agree on wins; with no two agreeing the primary's value stays.
+	Returns (lines, disagree, votes):
+	  lines     copies of the primary lines with the winning values
+	  disagree  indexes where the three readers did not all agree on every
+	            field: these lines get "readers_disagree" and stay in review
+	  votes     {index: {field: [primary, second, third]}} for the reviewer
+	The raw values stay the primary's, so a reviewer sees what it read."""
+	s_vals = second_read_values(primary, second)
+	t_vals = second_read_values(primary, third)
+	out, disagree, votes = [], set(), {}
+	for i, line in enumerate(primary):
+		new = dict(line)
+		for f in FIELDS:
+			p, s, t = (line.get(f), s_vals[i].get(f), t_vals[i].get(f))
+			ps, pt, st = _eq(p, s), _eq(p, t), _eq(s, t)
+			if not (ps and pt):
+				disagree.add(i)
+				votes.setdefault(i, {})[f] = [_s(p), _s(s), _s(t)]
+			if st and not ps and s is not None:
+				new[f] = s
+		out.append(new)
+	return out, disagree, votes
+
+
+def _eq(a, b):
+	if a is None or b is None:
+		return a is None and b is None
+	return str(a) == str(b)
+
+
+def _s(v):
+	return None if v is None else str(v)
 
 
 LEDGER_DEBIT = ("مدين", "debit")
@@ -566,8 +625,12 @@ def running_balance_breaks(lines, tolerance=Decimal("0.005")):
 
 
 def written_total(output):
-	"""The first non-empty written total on the page, or None."""
+	"""The first non-empty written total on the page, or None. Since the reader
+	also returns other numbers written outside the table, only those it marked
+	is_total count; readings made before is_total existed count every entry."""
 	for total in output.get("written_totals") or []:
+		if total.get("is_total") is False:
+			continue
 		value = parse_amount(total.get("value_raw"))
 		if value is not None:
 			return value

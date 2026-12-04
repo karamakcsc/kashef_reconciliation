@@ -18,7 +18,15 @@ import frappe
 from frappe import _
 from frappe.utils import formatdate, getdate, now_datetime
 
-from kashef_reconciliation.services import ingest, match, normalize, permissions, rowsync, settings
+from kashef_reconciliation.services import (
+	ingest,
+	match,
+	normalize,
+	permissions,
+	plausibility,
+	rowsync,
+	settings,
+)
 from kashef_reconciliation.services.permissions import RECON, STATEMENT
 
 DECIDED = ("Confirmed", "Rejected")
@@ -30,7 +38,17 @@ def _statement(name, user):
 	return permissions.get_doc(STATEMENT, name, "read", user) if name else None
 
 
-MATCH_FLAGS = ("year_implausible", "balance_break", "amount_missing", "invoice_is_amount")
+# Flags that keep a line in review even when it matches our books exactly:
+# failed checks, and every plausibility doubt on an image reading.
+MATCH_FLAGS = (
+	"year_implausible",
+	"balance_break",
+	"amount_missing",
+	"invoice_is_amount",
+	"value_outside_column",
+	"readers_disagree",
+	*plausibility.CHECKS,
+)
 
 
 def _line_dict(line):
@@ -533,6 +551,8 @@ def _apply_correction(st, line, new, user):
 			flags = [f for f in flags if f != "invoice_is_amount"]
 		else:
 			line.set(field, value)
+		# A person read this field: the doubts about it are settled.
+		flags = [f for f in flags if f not in plausibility.FIELD_CHECKS.get(field, ())]
 		if field == "doc_date":
 			flags = [f for f in flags if f != "year_implausible"]
 			if (
