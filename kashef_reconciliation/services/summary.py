@@ -15,7 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime
 
-from kashef_reconciliation.services import chat_text, ingest, permissions, review, settings
+from kashef_reconciliation.services import books, chat_text, ingest, permissions, review, settings
 from kashef_reconciliation.services import company as companies
 from kashef_reconciliation.services.permissions import RECON, STATEMENT
 
@@ -131,9 +131,9 @@ def get_summary(user, name, lang=None):
 	markdown = chat_text.summary_markdown(out, lang or _lang(), _precision(currency), currency)
 	tail = (
 		(
-			"Say clearly that the gap can't be explained from these files (their periods don't overlap) and is "
-			"not final. "
-			if any(w.get("code") == "no_overlap" for w in out["warning_codes"])
+			"Say clearly that the gap can't be explained from these files (they don't cover the same invoices "
+			"or period) and is not final. "
+			if any(w.get("code") in books.UNEXPLAINABLE for w in out["warning_codes"])
 			else ("" if out["gap_is_final"] else "Say clearly that the gap is BEFORE REVIEW and not final. ")
 		)
 		+ ("Mention every warning in the summary first. " if out["warnings"] else "")

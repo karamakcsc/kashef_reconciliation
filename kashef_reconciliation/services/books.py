@@ -11,9 +11,16 @@ and a reviewer should see them first:
                             20 of 20 lines cleared)
     mixed_company_codes     our lines come from more than one company code:
                             another company's items are in the totals
-    no_overlap              our books and the supplier's statement cover date
-                            ranges that don't meet: the gap is not explainable
-                            from these files (it isn't final either)
+    no_overlap              the two files overlap in dates and in invoice-number
+                            range, yet almost no line pairs on the invoice
+                            number (passes 1, 1b, 1c: fewer than NO_OVERLAP_SHARE
+                            of the smaller side's lines), even if amount + date
+                            suggestions exist. They hold different sets of
+                            invoices: the gap is not explainable from these files
+                            (KRC-2026-00029: 0 of 20, three suggestions only)
+    periods_dont_overlap    our books and the supplier's statement cover date
+                            ranges that don't meet: the files are for different
+                            periods, and the gap is not explainable either
 
 Warnings never change a line, a pair, a total or the review policy. They are
 stored on the reconciliation (books_warnings) and shown in Desk and the chat
@@ -23,7 +30,15 @@ stored on the reconciliation (books_warnings) and shown in Desk and the chat
 import re
 from datetime import date
 
-WARNINGS = ("our_books_all_cleared", "mixed_company_codes", "no_overlap")
+WARNINGS = ("our_books_all_cleared", "mixed_company_codes", "no_overlap", "periods_dont_overlap")
+# With either of these the gap can't be explained from the two files, so it is
+# never final (review.py gap_is_final) and the summary says so.
+UNEXPLAINABLE = frozenset({"no_overlap", "periods_dont_overlap"})
+
+# no_overlap: same-number pairs below this share of the smaller side's lines.
+NO_OVERLAP_SHARE = 0.10
+# A side needs this many numbered lines for its invoice-number range to count.
+MIN_NUMBERED = 3
 
 # A company code is file content: only a value shaped like a code is ever
 # shown (the chat agent sees computed values only). Anything else counts as
@@ -40,10 +55,18 @@ def _d(value):
 		return None
 
 
+def _number(invoice_no):
+	"""The invoice number's last run of digits as an int (INV-2025-0012 -> 12),
+	or None. Only used for the range, never to pair lines."""
+	runs = re.findall(r"\d+", str(invoice_no or ""))
+	return int(runs[-1]) if runs and len(runs[-1]) <= 12 else None
+
+
 def profile(lines):
-	"""{"lines", "open", "cleared", "company_codes", "date_from", "date_to"} for
-	our books' lines (dicts with cleared, company_code, doc_date, posting_date).
-	Struck or excluded lines should be left out by the caller."""
+	"""{"lines", "open", "cleared", "company_codes", "date_from", "date_to",
+	"numbers"} for one side's lines (dicts with invoice_no, cleared,
+	company_code, doc_date, posting_date). numbers: [lowest, highest] invoice
+	number, or None. Struck or excluded lines should be left out by the caller."""
 	dates = [_d(l.get("doc_date")) or _d(l.get("posting_date")) for l in lines]
 	dates = [d for d in dates if d]
 	cleared = sum(1 for l in lines if l.get("cleared"))
@@ -53,6 +76,7 @@ def profile(lines):
 		if str(l.get("company_code") or "").strip()
 	}
 	codes = sorted(c if SAFE_CODE.match(c) else "?" for c in raw)
+	numbers = sorted(n for n in (_number(l.get("invoice_no")) for l in lines) if n is not None)
 	return {
 		"lines": len(lines),
 		"open": len(lines) - cleared,
@@ -60,31 +84,45 @@ def profile(lines):
 		"company_codes": codes,
 		"date_from": min(dates).isoformat() if dates else None,
 		"date_to": max(dates).isoformat() if dates else None,
+		"numbers": [numbers[0], numbers[-1]] if len(numbers) >= MIN_NUMBERED else None,
 	}
 
 
-def period(lines):
-	"""(first, last) date of the lines, or None."""
-	dates = [d for d in (_d(l.get("doc_date")) for l in lines) if d]
-	return (min(dates).isoformat(), max(dates).isoformat()) if dates else None
+def _meet(a, b):
+	return a[0] <= b[1] and b[0] <= a[1]
 
 
-def warnings(ours, supplier_period):
+def warnings(ours, theirs, same_number_pairs=None):
 	"""[{"code", ...values}] for our books' profile and the supplier statement's
-	(first, last) date."""
+	profile (both from profile()). same_number_pairs: pairs the matching made on
+	the invoice number (passes 1, 1b, 1c); None skips no_overlap."""
 	out = []
 	if ours["lines"] and ours["open"] == 0:
 		out.append({"code": "our_books_all_cleared", "lines": ours["lines"], "cleared": ours["cleared"]})
 	if len(ours["company_codes"]) > 1:
 		out.append({"code": "mixed_company_codes", "codes": ours["company_codes"]})
-	if supplier_period and ours["date_from"] and ours["date_to"]:
-		s_from, s_to = supplier_period
-		if s_to < ours["date_from"] or ours["date_to"] < s_from:
-			out.append(
-				{
-					"code": "no_overlap",
-					"ours": [ours["date_from"], ours["date_to"]],
-					"supplier": [s_from, s_to],
-				}
-			)
+	o_dates, s_dates = (ours["date_from"], ours["date_to"]), (theirs["date_from"], theirs["date_to"])
+	if not (all(o_dates) and all(s_dates)):
+		return out
+	if not _meet(o_dates, s_dates):
+		out.append({"code": "periods_dont_overlap", "ours": list(o_dates), "supplier": list(s_dates)})
+		return out
+	smaller = min(ours["lines"], theirs["lines"])
+	if (
+		same_number_pairs is not None
+		and smaller
+		and ours.get("numbers")
+		and theirs.get("numbers")
+		and _meet(ours["numbers"], theirs["numbers"])
+		and same_number_pairs < NO_OVERLAP_SHARE * smaller
+	):
+		out.append(
+			{
+				"code": "no_overlap",
+				"same_number_pairs": same_number_pairs,
+				"smaller": smaller,
+				"ours_numbers": ours["numbers"],
+				"supplier_numbers": theirs["numbers"],
+			}
+		)
 	return out

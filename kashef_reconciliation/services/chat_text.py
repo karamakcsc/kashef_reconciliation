@@ -182,10 +182,19 @@ WARNINGS = {
 		"دفاترنا تحوي أكثر من رمز شركة ({codes}): قد تكون بنود شركة أخرى ضمن إجمالي دفاترنا.",
 	),
 	"no_overlap": (
+		"Our books and the supplier statement cover the same period and the same range of invoice numbers, "
+		"yet just {same_number_pairs} of {smaller} lines pair on the invoice number: the two files hold "
+		"different sets of invoices, so the gap can't be explained from them and is not final.",
+		"دفاترنا وكشف المورد يغطيان الفترة نفسها ومدى أرقام الفواتير نفسه، ومع ذلك فإن الأسطر المتطابقة "
+		"على رقم الفاتورة {same_number_pairs} فقط من أصل {smaller}: الملفان يحويان مجموعتين مختلفتين من الفواتير، "
+		"فلا يمكن تفسير الفرق منهما، وهو ليس نهائيًا.",
+	),
+	"periods_dont_overlap": (
 		"Our books ({ours_from} – {ours_to}) and the supplier statement ({supplier_from} – {supplier_to}) cover "
-		"periods that don't overlap: the gap can't be explained from these files and is not final.",
+		"periods that don't overlap: the files are for different periods, so the gap can't be explained from "
+		"them and is not final.",
 		"فترة دفاترنا ({ours_from} – {ours_to}) وفترة كشف المورد ({supplier_from} – {supplier_to}) لا "
-		"تتداخلان: لا يمكن تفسير الفرق من هذين الملفين، وهو ليس نهائيًا.",
+		"تتداخلان: الملفان لفترتين مختلفتين، فلا يمكن تفسير الفرق منهما، وهو ليس نهائيًا.",
 	),
 }
 
@@ -208,14 +217,18 @@ def warning_lines(stored, lang):
 			"ours_to": (w.get("ours") or ["", ""])[1],
 			"supplier_from": (w.get("supplier") or ["", ""])[0],
 			"supplier_to": (w.get("supplier") or ["", ""])[1],
+			"same_number_pairs": w.get("same_number_pairs", ""),
+			"smaller": w.get("smaller", ""),
 		}
 		out.append((texts[1] if is_arabic(lang) else texts[0]).format(**values))
 	return out
 
 
 def gap_note(s, lang):
-	"""final / before review / not explainable (no date overlap)."""
-	if any(w.get("code") == "no_overlap" for w in s.get("warning_codes") or []):
+	"""final / before review / not explainable (books.UNEXPLAINABLE)."""
+	from kashef_reconciliation.services.books import UNEXPLAINABLE
+
+	if any(w.get("code") in UNEXPLAINABLE for w in s.get("warning_codes") or []):
 		return "⚠️ " + t("not explainable from these files", lang)
 	return t("final", lang) if s["gap_is_final"] else "⚠️ " + t("before review", lang)
 

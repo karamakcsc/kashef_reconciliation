@@ -276,13 +276,16 @@ function render_summary(frm) {
 	// What our books' file can't explain (services/books.py), in the user's
 	// language from the server (chat_text.warning_lines).
 	const books_warnings = (frm.doc.__onload && frm.doc.__onload.books_warnings) || [];
-	const no_overlap = (d.books_warnings || "").includes('"no_overlap"');
+	// books.UNEXPLAINABLE: the gap can't be explained from these files.
+	const unexplainable = ["no_overlap", "periods_dont_overlap"].some((c) =>
+		(d.books_warnings || "").includes(`"${c}"`)
+	);
 	const warning = books_warnings.length
 		? `<div class="alert alert-danger">${books_warnings
 				.map((w) => `<div>⚠️ ${frappe.utils.escape_html(w)}</div>`)
 				.join("")}</div>`
 		: "";
-	const gap_state = no_overlap
+	const gap_state = unexplainable
 		? ""
 		: d.gap_is_final
 		? `<div class="alert alert-success">${__("Review complete: the gap is final.")}</div>`

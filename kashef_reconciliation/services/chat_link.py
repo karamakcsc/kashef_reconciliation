@@ -10,7 +10,7 @@ import re
 
 import frappe
 
-from kashef_reconciliation.services import chat_text
+from kashef_reconciliation.services import books, chat_text
 from kashef_reconciliation.services.permissions import RECON, STATEMENT
 
 ARABIC = re.compile(r"[\u0600-\u06FF]")
@@ -91,7 +91,7 @@ def post_reconciliation_ready(user, rec_name, previous_status):
 	parts = [lead, markdown]
 	if out.get("open_document_tag") and out["open_document_tag"] not in markdown:
 		parts.append(out["open_document_tag"])
-	if any(w.get("code") == "no_overlap" for w in out.get("warning_codes") or []):
+	if any(w.get("code") in books.UNEXPLAINABLE for w in out.get("warning_codes") or []):
 		parts.append(chat_text.t("The gap can't be explained from these files; see the warnings above.", lang))
 	elif not out.get("gap_is_final"):
 		parts.append(tail)

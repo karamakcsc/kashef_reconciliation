@@ -12,7 +12,7 @@ header and remarks removed. The ground truth is for measurement only.
 import json
 import os
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from kashef_reconciliation import tools_eval
 from kashef_reconciliation.services import normalize, plausibility
@@ -250,10 +250,17 @@ class TestBooksWarnings(unittest.TestCase):
 		base = {"cleared": False, "company_code": "1000", "doc_date": date(2026, 3, 1)}
 		return {**base, **kw}
 
-	def codes(self, ours, supplier=("2026-02-01", "2026-04-30")):
+	def side(self, numbers, start=date(2026, 2, 1), **kw):
+		"""Lines numbered as given, one day apart from start."""
+		return [
+			self.ours(invoice_no=str(n), doc_date=start + timedelta(days=k), **kw) for k, n in enumerate(numbers)
+		]
+
+	def codes(self, ours, supplier=None, pairs=None):
 		from kashef_reconciliation.services import books
 
-		return [w["code"] for w in books.warnings(books.profile(ours), supplier)]
+		theirs = supplier if supplier is not None else self.side(range(1, 40), start=date(2026, 2, 1))
+		return [w["code"] for w in books.warnings(books.profile(ours), books.profile(theirs), pairs)]
 
 	def test_all_cleared(self):
 		self.assertEqual(self.codes([self.ours(cleared=True), self.ours(cleared=True)]), ["our_books_all_cleared"])
@@ -267,10 +274,52 @@ class TestBooksWarnings(unittest.TestCase):
 		self.assertEqual(p["company_codes"], ["1000", "2000", "?"])
 		self.assertEqual(self.codes(lines), ["mixed_company_codes"])
 
-	def test_no_overlap(self):
-		lines = [self.ours(doc_date=date(2025, 1, 5)), self.ours(doc_date=date(2025, 3, 1))]
-		self.assertEqual(self.codes(lines), ["no_overlap"])
-		self.assertEqual(self.codes(lines, ("2025-03-01", "2025-06-01")), [])
+	def test_periods_dont_overlap(self):
+		lines = self.side([5, 6, 7], start=date(2025, 1, 5))
+		self.assertEqual(self.codes(lines, pairs=0), ["periods_dont_overlap"])
+		# Meeting periods: no period warning.
+		self.assertNotIn("periods_dont_overlap", self.codes(self.side([5, 6, 7]), pairs=3))
+
+	def test_no_overlap_same_period_same_numbers_no_number_pairs(self):
+		ours = self.side(range(10, 30))  # 20 lines, numbers inside the supplier's 1-39
+		self.assertEqual(self.codes(ours, pairs=0), ["no_overlap"])
+		self.assertEqual(self.codes(ours, pairs=1), ["no_overlap"])  # 1 < 10% of 20
+		self.assertEqual(self.codes(ours, pairs=2), [])
+		self.assertEqual(self.codes(ours, pairs=None), [])  # not computed: no claim
+
+	def test_no_overlap_needs_meeting_number_ranges(self):
+		ours = self.side(range(500, 520))
+		self.assertEqual(self.codes(ours, pairs=0), [])
+
+	def test_invoice_number_range(self):
+		from kashef_reconciliation.services import books
+
+		p = books.profile([{"invoice_no": x} for x in ("INV-2025-0012", "7", "abc", "B/31")])
+		self.assertEqual(p["numbers"], [7, 31])
+		self.assertIsNone(books.profile([{"invoice_no": "1"}, {"invoice_no": "2"}])["numbers"])
+
+	def test_suggestions_on_amount_and_date_are_not_number_pairs(self):
+		"""KRC-2026-00029's shape: our books all cleared, every pairing is an
+		amount + date suggestion (112 <-> 109), none on the invoice number."""
+		from kashef_reconciliation.services import books, match
+
+		ours = self.side(range(100, 120), cleared=True)
+		theirs = self.side(range(90, 130))
+		s = [{**L(l["invoice_no"], l["doc_date"].isoformat(), 100 + k), "ref": f"s{k}"} for k, l in enumerate(theirs)]
+		o = [
+			{**L(str(int(l["invoice_no"]) + 1000), l["doc_date"].isoformat(), 100 + k), "ref": f"o{k}"}
+			for k, l in enumerate(ours)
+		]
+		res = match.reconcile(s, o)
+		self.assertTrue(any(it["result"] == match.SUGGESTED for it in res["items"]))
+		pairs = sum(1 for it in res["items"] if it.get("pass") == 1)
+		self.assertEqual(pairs, 0)
+		self.assertEqual(self.codes(ours, theirs, pairs), ["our_books_all_cleared", "no_overlap"])
+
+	def test_most_lines_pair_on_number_no_warning(self):
+		"""KRC-2026-00028's shape: 36 of 48 lines pair on the invoice number."""
+		ours = self.side(range(1, 49))
+		self.assertEqual(self.codes(ours, self.side(range(1, 60)), pairs=36), [])
 
 	def test_texts_in_both_languages(self):
 		from kashef_reconciliation.services import chat_text
@@ -278,10 +327,13 @@ class TestBooksWarnings(unittest.TestCase):
 		stored = [
 			{"code": "our_books_all_cleared", "lines": 20, "cleared": 20},
 			{"code": "mixed_company_codes", "codes": ["1000", "2000"]},
-			{"code": "no_overlap", "ours": ["2025-01-05", "2025-03-01"], "supplier": ["2026-01-01", "2026-02-01"]},
+			{"code": "periods_dont_overlap", "ours": ["2025-01-05", "2025-03-01"], "supplier": ["2026-01-01", "2026-02-01"]},
+			{"code": "no_overlap", "same_number_pairs": 0, "smaller": 20, "ours_numbers": [46, 111], "supplier_numbers": [9, 159]},
 		]
 		en, ar = chat_text.warning_lines(stored, "en"), chat_text.warning_lines(stored, "ar")
-		self.assertEqual(len(en), 3)
+		self.assertEqual(len(en), 4)
+		self.assertIn("0 of 20", en[3])
+		self.assertIn("0 فقط من أصل 20", ar[3])
 		self.assertIn("20", en[0])
 		self.assertIn("1000, 2000", en[1])
 		self.assertIn("2025-01-05", ar[2])

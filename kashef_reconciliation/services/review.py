@@ -191,7 +191,9 @@ def run_matching(user, name, rec=None):
 
 	counts = res["counts"]
 	pending = sum(1 for it in rec.items if it.review_decision == "Pending")
-	warnings = _books_warnings(s_st, o_st, exclusions)
+	# Pairs on the invoice number (passes 1, 1b and 1c all record pass 1).
+	same_number = sum(1 for it in res["items"] if it.get("pass") == 1 and it["result"] != match.EXCLUDED)
+	warnings = _books_warnings(s_st, o_st, exclusions, same_number)
 	header = {
 		"supplier_total": float(res["supplier_total"]),
 		"our_total": float(res["our_total"]),
@@ -209,9 +211,10 @@ def run_matching(user, name, rec=None):
 		"excluded_our_amount": float(res["excluded_ours"]),
 		"pending_review_count": pending,
 		"books_warnings": json.dumps(warnings) if warnings else None,
-		# With no overlap between the two files the gap can't be explained by
-		# them, so it is never "final", even with nothing pending.
-		"gap_is_final": 1 if pending == 0 and not any(w["code"] == "no_overlap" for w in warnings) else 0,
+		# When the two files don't cover the same invoices or period the gap
+		# can't be explained by them, so it is never "final", even with nothing
+		# pending.
+		"gap_is_final": 1 if pending == 0 and not any(w["code"] in books.UNEXPLAINABLE for w in warnings) else 0,
 		"check_status": s_st.check_status or "None",
 		"check_detail": _check_detail(s_st, o_st),
 		"status": "Review" if pending else "Ready to Complete",
@@ -238,7 +241,7 @@ def run_matching(user, name, rec=None):
 	return rec
 
 
-def _books_warnings(s_st, o_st, exclusions):
+def _books_warnings(s_st, o_st, exclusions, same_number_pairs=None):
 	"""books.warnings for this pair of statements (struck and excluded lines
 	left out). Company codes of a spreadsheet read before they were stored on
 	the line come from its file (ingest.company_codes_from_source)."""
@@ -249,6 +252,7 @@ def _books_warnings(s_st, o_st, exclusions):
 	profile = books.profile(
 		[
 			{
+				"invoice_no": l.invoice_no,
 				"cleared": l.cleared,
 				"company_code": l.company_code or codes.get(l.unit_label),
 				"doc_date": l.doc_date,
@@ -257,8 +261,14 @@ def _books_warnings(s_st, o_st, exclusions):
 			for l in ours
 		]
 	)
-	theirs = [{"doc_date": l.doc_date} for l in s_st.lines if not l.struck and l.name not in exclusions]
-	return books.warnings(profile, books.period(theirs))
+	theirs = books.profile(
+		[
+			{"invoice_no": l.invoice_no, "doc_date": l.doc_date}
+			for l in s_st.lines
+			if not l.struck and l.name not in exclusions
+		]
+	)
+	return books.warnings(profile, theirs, same_number_pairs)
 
 
 def _exclusions(rec):

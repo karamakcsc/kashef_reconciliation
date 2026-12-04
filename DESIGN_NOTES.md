@@ -349,14 +349,35 @@ use the English and Arabic texts in `chat_text.WARNINGS`.
   statement's own file by row (`ingest.company_codes_from_source`, read
   only). A code is file content: only a value shaped like a code
   (`books.SAFE_CODE`) is shown, anything else shows as "?".
-- `no_overlap`: our date range and the supplier statement's don't meet. The
-  gap is then shown as "not explainable from these files" and
-  `gap_is_final` stays 0 even with nothing pending. Submit is unchanged; it
-  depends only on pending rows.
+- `no_overlap`: the two files cover different sets of invoices. It is raised
+  when all three hold:
+  - the date ranges overlap;
+  - the invoice-number ranges overlap (the last run of digits in each number;
+    at least `MIN_NUMBERED` numbered lines per side);
+  - fewer than `NO_OVERLAP_SHARE` (10%) of the smaller side's lines pair on
+    the invoice number (passes 1, 1b and 1c, all recorded as pass 1).
+
+  Amount + date suggestions don't count, because they are not evidence that
+  the files hold the same invoices.
+- `periods_dont_overlap`: our date range and the supplier statement's don't
+  meet, so the files are for different periods. When this is raised,
+  no_overlap is not checked.
+
+With either of these (`books.UNEXPLAINABLE`):
+- the gap is shown as "not explainable from these files";
+- `gap_is_final` stays 0 even with nothing pending.
+
+Submit is unchanged; it depends only on pending rows.
+
+Correction (2026-12-05): the first version called the period case
+`no_overlap`. That name now means the different-invoice-sets case, as
+intended.
 
 Warnings change no line, pair, total or review decision.
-- KRC-2026-00029: all cleared + company codes 2000 and 3000.
-- KRC-2026-00028: no warning; 20/16/5/18/7 and gap −461.57 unchanged.
+- KRC-2026-00029: all cleared, company codes 2000 and 3000, and no_overlap
+  (0 of 20 lines pair on the number; 112↔109 is an amount + date suggestion).
+- KRC-2026-00028: no warning (36 of 48 pair on the number); 20/16/5/18/7 and
+  gap −461.57 unchanged.
 
 ## Review usability (from the first real review on the POC site, 2026-11-05)
 

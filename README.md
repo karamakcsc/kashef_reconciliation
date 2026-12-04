@@ -147,8 +147,13 @@ gets **no side**, and nothing is read until a person chooses one.
   - every line in our books is cleared (the export has paid items, not open
     ones);
   - several company codes;
+  - the two files cover the same period and invoice-number range, yet almost
+    no line pairs on the invoice number (fewer than 10% of the smaller side;
+    amount + date suggestions don't count): they hold different invoices;
   - our books and the supplier statement cover periods that don't overlap.
-    The gap is then "not explainable from these files", never final.
+
+  With either of the last two, the gap is "not explainable from these files"
+  and never final.
 
   Warnings change nothing in the matching.
 
