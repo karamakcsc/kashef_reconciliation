@@ -99,7 +99,26 @@ and re-checked on the 12 Phase 0 readings. Numbers: "Reading evaluation" below.
     increase, a number outside its two neighbours.
   - `duplicate_from_reading`: the same invoice no. read twice.
   - `date_order`: on a page whose dates mostly run forward, a date outside
-    its two neighbours.
+    its two neighbours, when those two neighbours are in order with each other.
+    - So a run of two or more older dates is not flagged: KST-2026-00008 page 3,
+      invoices 127-135, which are written so on the statement. The run's first
+      line has neighbours out of order, and the lines inside it run forward.
+    - Measured on 2026-12-05 on 53 readings (81 scorings, with and without the
+      second reader): the Phase 0 and Phase 1 readings, every tools_eval run,
+      and KST-8 / KRC-29.
+      - On KST-8, the correct lines flagged are single outliers on the
+        statement: 77 (first line), 82, 128 (inside the run) and the pair
+        106/107 (21 then 16 April).
+      - A wrong pair has the same shape: 105/106 read as 14 then 11 April, in
+        13 readings.
+      - 57 wrong lines across the readings were caught by date_order alone.
+      - Two variants were tried. Each took KST-8 from 6 to 4 correct lines
+        flagged, and the total from 679 to 625, but added silent errors:
+        - not flagging two adjacent lines: silent errors 238 -> 266, on 14
+          readings;
+        - flagging only a date more than 7 days from both neighbours: 238 ->
+          275, on 18 readings.
+      - The rule is unchanged; a test locks in the run behaviour.
   - `year_outlier`: a single row whose year differs from both its neighbours.
     Islands of up to 3 rows were tried: the Phase 0 statement really has 3 such
     rows, so that version doubted correct values.

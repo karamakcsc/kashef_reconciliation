@@ -157,6 +157,20 @@ class TestPlausibility(unittest.TestCase):
 		self.assertEqual({i for i, x in self.flags(lines).items() if "date_order" in x}, {2})
 
 
+	def test_date_order_leaves_a_group_alone(self):
+		"""A run of two or more older dates (KST-2026-00008 page 3: invoices
+		127-135 dated March-April after May) is written so on the statement and
+		is not flagged; only a line out of order with its own neighbours is
+		(128: 16 April between 22 and 25 March)."""
+		days = ("2026-05-16", "2026-05-18", "2026-05-18", "2026-03-22", "2026-04-16", "2026-03-25",
+			"2026-03-26", "2026-04-05", "2026-04-15", "2026-06-02")
+		lines = [L(str(i), d, 100) for i, d in enumerate(days, 1)]
+		self.assertEqual({i for i, x in self.flags(lines).items() if "date_order" in x}, {4})
+		two = ("2026-03-01", "2026-03-05", "2026-02-01", "2026-02-02", "2026-03-10", "2026-03-12")
+		lines = [L(str(i), d, 100) for i, d in enumerate(two, 1)]
+		self.assertEqual({i for i, x in self.flags(lines).items() if "date_order" in x}, set())
+
+
 class TestReadingFields(unittest.TestCase):
 	def test_annotation_ditto_outside(self):
 		cell = lambda col, v, **kw: {"column": col, "value": v, "uncertain": False, **kw}  # noqa: E731
