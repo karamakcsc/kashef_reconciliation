@@ -353,3 +353,49 @@ class TestBooksWarnings(unittest.TestCase):
 		self.assertEqual(normalize.company_code_column(["Reference", "Company Code", "Amount"]), 1)
 		self.assertEqual(normalize.company_code_column(["X", "CoCd"]), 1)
 		self.assertIsNone(normalize.company_code_column(["Reference", "Amount"]))
+
+
+class TestStatementWarnings(unittest.TestCase):
+	"""Warnings about one statement before matching: computed values only, and
+	a file is kept, never refused."""
+
+	def codes(self, *a, **kw):
+		from kashef_reconciliation.services import books
+
+		return [w["code"] for w in books.statement_warnings(*a, **kw)]
+
+	def test_all_cleared_only_for_our_books(self):
+		lines = [{"cleared": 1}, {"cleared": 1}, {"cleared": 0, "struck": 1}]
+		self.assertEqual(self.codes("Our Books", lines), ["our_books_all_cleared"])
+		self.assertEqual(self.codes("Supplier Statement", lines), [])
+		self.assertEqual(self.codes("Our Books", lines + [{"cleared": 0}]), [])
+
+	def test_mismatch_and_doubts(self):
+		lines = [{"check_flags": "amount_outlier"}, {"uncertain_fields": "doc_date"}, {}]
+		from kashef_reconciliation.services import books
+
+		out = books.statement_warnings("Supplier Statement", lines, "Mismatch")
+		self.assertEqual([w["code"] for w in out], ["written_total_mismatch", "lines_with_doubts"])
+		self.assertEqual((out[1]["count"], out[1]["lines"]), (2, 3))
+
+	def test_given_side_kept_with_a_warning(self):
+		from kashef_reconciliation.services import side
+
+		got = side.resolve("Our Books", "Spreadsheet", None, ["party_column"])
+		self.assertEqual(got[:2], ("Our Books", "given"))
+		self.assertIn("given_side_contradicts_file", got[2])
+		self.assertEqual(side.resolve("Supplier Statement", "Spreadsheet", None, ["party_column"])[2], [])
+		self.assertEqual(self.codes("Our Books", [], side_reasons=got[2]), ["side_may_be_wrong"])
+
+	def test_texts_in_both_languages(self):
+		from kashef_reconciliation.services import chat_text
+
+		w = [
+			{"code": "side_may_be_wrong", "side": "Our Books"},
+			{"code": "lines_with_doubts", "count": 6, "lines": 39},
+		]
+		en, ar = chat_text.statement_warning_lines(w, "en"), chat_text.statement_warning_lines(w, "ar")
+		self.assertIn("kept as our books", en[0])
+		self.assertIn("دفاترنا", ar[0])
+		self.assertIn("6 of 39", en[1])
+		self.assertIn("6 من 39", ar[1])

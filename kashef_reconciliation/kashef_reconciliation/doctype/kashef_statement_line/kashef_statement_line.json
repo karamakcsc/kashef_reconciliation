@@ -7,6 +7,7 @@
   "line_no",
   "page",
   "unit_label",
+  "crop_url",
   "row_type",
   "column_break_a",
   "invoice_no",
@@ -55,6 +56,15 @@
    "fieldtype": "Data",
    "label": "Unit",
    "read_only": 1
+  },
+  {
+   "fieldname": "crop_url",
+   "fieldtype": "Data",
+   "label": "Line Crop",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Approximate crop of the page around this line (services/crops.py). Served by api.line_crop after the statement's read check."
   },
   {
    "fieldname": "row_type",
@@ -227,7 +237,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 14:00:00.000000",
+ "modified": "2026-12-05 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Statement Line",

@@ -126,7 +126,13 @@ def post_statement_read(user, statement):
 	text = chat_text.t(
 		"{0} was read: {1} lines. Ask me to reconcile it with the other statement.", lang
 	).format(statement, st.line_count or 0)
-	return _post(st.chat_session, user, f"{text}\n\n{_open_tag(STATEMENT, statement)}")
+	# The warnings a person needs before going on (all cleared, written total
+	# mismatch, lines with doubts): computed values only.
+	from kashef_reconciliation.services import ingest
+
+	warnings = ingest.describe(frappe.get_doc(STATEMENT, statement))["warnings"]
+	notes = "".join(f"\n⚠️ {w}" for w in chat_text.statement_warning_lines(warnings, lang))
+	return _post(st.chat_session, user, f"{text}{notes}\n\n{_open_tag(STATEMENT, statement)}")
 
 
 def _open_tag(doctype, name):

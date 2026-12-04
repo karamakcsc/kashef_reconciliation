@@ -201,6 +201,53 @@ WARNINGS = {
 }
 
 
+# About one statement before matching (books.statement_warnings).
+STATEMENT_WARNINGS = {
+	"side_may_be_wrong": (
+		"This file was kept as {side}, but it looks like a supplier's statement (it names a party). If that is "
+		"wrong, change its side in Desk (Change Side).",
+		"حُفظ هذا الملف على أنه {side}، لكنه يبدو كشف حساب مورد (يذكر طرفًا). إن كان ذلك خطأ فغيّر جهته من "
+		"Desk (تغيير الجهة).",
+	),
+	"side_set_by_format": (
+		"This file's side was set to {side} by its approved layout, not by the side given.",
+		"حُدّدت جهة هذا الملف ({side}) من نموذجه المعتمد، لا من الجهة المُعطاة.",
+	),
+	"our_books_all_cleared": (
+		"Every line in this file ({lines}) is cleared (settled): it holds paid items, not open ones, so it can't "
+		"explain an open balance. Export our open items for this supplier.",
+		"جميع أسطر هذا الملف ({lines}) مُسوّاة: يحوي بنودًا مدفوعة لا بنودًا مفتوحة، فلا يمكنه تفسير رصيد مفتوح. "
+		"صدّر البنود المفتوحة لهذا المورد من دفاترنا.",
+	),
+	"written_total_mismatch": (
+		"The total (or running balance) written on the statement doesn't match its lines: check for missing, "
+		"misread or wrong lines in the document.",
+		"الإجمالي (أو الرصيد المتحرك) المكتوب على الكشف لا يطابق أسطره: تحقّق في المستند من أسطر ناقصة أو مقروءة "
+		"خطأ أو خاطئة.",
+	),
+	"lines_with_doubts": (
+		"{count} of {lines} lines have doubts to check in the document.",
+		"{count} من {lines} سطرًا عليها ملاحظات تحتاج تدقيقًا في المستند.",
+	),
+}
+
+SIDE_NAMES = {"Our Books": ("our books", "دفاترنا"), "Supplier Statement": ("the supplier's statement", "كشف المورد")}
+
+
+def statement_warning_lines(warnings, lang):
+	"""books.statement_warnings as sentences in the user's language."""
+	ar = is_arabic(lang)
+	out = []
+	for w in warnings or []:
+		texts = STATEMENT_WARNINGS.get(w.get("code"))
+		if not texts:
+			continue
+		side = SIDE_NAMES.get(w.get("side"), (w.get("side") or "", w.get("side") or ""))[1 if ar else 0]
+		values = {"side": side, "lines": w.get("lines", ""), "count": w.get("count", "")}
+		out.append((texts[1] if ar else texts[0]).format(**values))
+	return out
+
+
 def warning_lines(stored, lang):
 	"""The stored books_warnings (JSON text or list) as sentences in the user's
 	language, in a fixed order."""

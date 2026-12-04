@@ -40,6 +40,12 @@ def resolve(given, kind, format_side=None, signals=()):
 			(["given_side_overridden_by_format"] if given and given != format_side else []),
 		)
 	if given in SIDES:
+		# Kept, never refused: the person may know better (a supplier's file
+		# kept as our copy). But a spreadsheet that names a supplier/customer
+		# party while called our books is worth a warning
+		# (books.statement_warnings: side_may_be_wrong).
+		if given == "Our Books" and kind == "Spreadsheet" and signals:
+			return given, "given", ["given_side_contradicts_file", *signals]
 		return given, "given", []
 	if kind == "Spreadsheet":
 		if signals:

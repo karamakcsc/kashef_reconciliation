@@ -91,6 +91,21 @@ def source_image(statement, unit):
 	)
 
 
+@frappe.whitelist()
+def line_crop(statement, line):
+	"""A line's approximate crop, inline, after the statement's own permission check."""
+	filename, content = review.line_crop_bytes(frappe.session.user, statement, line)
+	frappe.local.response.update(
+		{
+			"type": "download",
+			"filename": filename,
+			"filecontent": content,
+			"content_type": "image/jpeg",
+			"display_content_as": "inline",
+		}
+	)
+
+
 @frappe.whitelist(methods=["POST"])
 def approve_format(format_name, side):
 	"""The approver chooses the side; a proposed format carries none."""

@@ -379,6 +379,88 @@ Warnings change no line, pair, total or review decision.
 - KRC-2026-00028: no warning (36 of 48 pair on the number); 20/16/5/18/7 and
   gap −461.57 unchanged.
 
+## Line crops and both entry points (Phase 3, 2026-12-05)
+
+### Approximate line crops (`services/crops.py`)
+
+After a reading, each line of an image or PDF statement gets a crop of its
+page: the line plus `MARGIN_ROWS` (3) rows above and below, at the page's full
+width.
+- Shown at the top of the line's form (Kashef Statement) and of the item's
+  form (Kashef Reconciliation), labelled "approximate".
+- A private File, not attached, served only by `api.line_crop` after the
+  statement's own read check. Guest and an unknown line are denied.
+- Written with `db_set`, so a statement gets no new version.
+- Made again after `renormalize`, from the statement's stored file.
+- A failure is logged and costs the crops, never the reading.
+
+**Why by row order.** The model returns no coordinates, and finding rows from
+ink bands failed in Phase 1. So a line's place is estimated from its order
+among the lines read from its page, inside the table.
+
+**How the table is found.** The table is the span of its vertical rules
+(column borders), which leaves out the letterhead and the footer:
+- The page is binarized at full size before shrinking, so 1-2 px rules
+  survive.
+- Each rule is traced one pixel sideways per row, because a tilted page moves
+  it ~7 px.
+- Only the long rules count. The table runs from the highest start to the
+  lowest end among them.
+- Slot 0 is the column titles.
+- A row is at most `ROW_MAX_SHARE` (6%) of the page height, so a page with
+  two lines starts at the table's top.
+- A page without rules uses its written area.
+
+**Checked on KST-2026-00008**, with the images viewed:
+- the first, middle and last line of pages 1 and 3, and both lines of page 2,
+  are in their crops;
+- the middle lines are near the centre;
+- 136, the last line before two blank rows, is inside.
+- An earlier version that spread rows over the written area put the
+  letterhead in line 1's crop.
+- Cost: 2.1 s for 3 pages (39 crops, ~78 KB each).
+- Tests (pure, synthetic pages): `tests/test_crops.py`.
+
+### Warnings in both entry points
+
+- **One statement, before matching** (`books.statement_warnings`):
+  - side_may_be_wrong;
+  - side_set_by_format;
+  - our_books_all_cleared;
+  - written_total_mismatch;
+  - lines_with_doubts (count).
+
+  They are computed values only. They come back from every tool call that
+  describes a statement (`ingest.describe`, with a reply instruction), and in
+  the background message when a statement is read (`post_statement_read`).
+  `post_reconciliation_ready` already carries the summary: warnings first,
+  the independent check, and the pending count.
+- **A file on the wrong side is kept, never refused.** When the user gives
+  "our books" for a spreadsheet whose own signals say supplier statement (a
+  party is named), the side is kept with `given_side_contradicts_file`, and
+  the user is told they can use Change Side.
+  - An approved format still sets the side (side_set_by_format, now told).
+  - On the stored files, the SAP FBL1N exports give no signal, so there's no
+    false warning; the supplier's ledger KST-2026-00005 gives three.
+- **Tool descriptions:** the agent tells the user every warning, never calls
+  the gap final unless `gap_is_final`, and leaves corrections and decisions
+  to the user in the document.
+- **The summary's instruction words no_overlap and periods_dont_overlap
+  separately.** On KRC-2026-00030 the agent had turned no_overlap into "the
+  periods and numbers don't overlap".
+
+### Reading time (3-page KST-2026-00008)
+
+| | reading | whole job |
+|---|---|---|
+| before: gpt-4.1-mini split + gpt-4.1 whole, one after the other | 46-49 s (tools_eval) | - |
+| after: Opus 5.5 split alone | ~30 s (tools_eval) | ~40 s, with rendering, crops (2.1 s), saving and matching |
+
+- Pages are read in parallel (`PAGE_WORKERS` = 4), and the job timeout stays
+  1800 s.
+- A third reader on disputed lines only was not built. Tie-break measured no
+  better (Reader choice), and consensus is off with Opus alone.
+
 ## Review usability (from the first real review on the POC site, 2026-11-05)
 
 A person reviewed a reconciliation in Desk and reported seven problems. What

@@ -707,3 +707,18 @@ def source_image_bytes(user, statement, unit):
 	return f"{st.name}-p{row.page}-{row.part}.jpg".replace(" ", ""), file_reader.read_file_bytes(
 		frappe.get_doc("File", name)
 	)
+
+
+def line_crop_bytes(user, statement, line_name):
+	"""(filename, jpeg) of a line's approximate crop (ingest._save_crops),
+	after the statement's own read check; denied when there is none."""
+	st = permissions.get_doc(STATEMENT, statement, "read", user)
+	line = next((l for l in st.lines if l.name == line_name), None)
+	if not line or not line.crop_url:
+		permissions.deny()
+	name = frappe.db.get_value("File", {"file_url": line.crop_url, "is_folder": 0}, "name")
+	if not name:
+		permissions.deny()
+	from kashef_chat.utils import file_reader
+
+	return f"{st.name}-line-{line.line_no}.jpg", file_reader.read_file_bytes(frappe.get_doc("File", name))

@@ -56,7 +56,9 @@ class IngestFileTool(_KashefReconTool):
 			"kashef_recon_start right away (or kashef_recon_find_open first) even if a photo is still Queued/Reading: "
 			"matching runs when reading finishes and the result is posted to this chat automatically. If needs_company is true, nothing was created: ask the user which company (candidates are listed) and call "
 			"again with company. If needs_side is true (an unknown spreadsheet layout), NOTHING was read: ask the user "
-			"whether it is the supplier's statement or our books, then call this tool again with the same file_url and side."
+			"whether it is the supplier's statement or our books, then call this tool again with the same file_url and side. "
+			"If `warnings` is not empty (side may be wrong, our books all cleared, written total mismatch, lines with "
+			"doubts), tell the user each one: the file is kept, never refused; they change a side or correct lines in Desk."
 		)
 		self.inputSchema = {
 			"type": "object",
@@ -131,7 +133,9 @@ class StartTool(_KashefReconTool):
 			"Create a supplier reconciliation from a supplier-statement Kashef Statement and an our-books Kashef "
 			"Statement (either may be added later), or add a statement to an existing open reconciliation the user "
 			"chose. Matching is deterministic and runs on the server. Returns the summary: paste its markdown_summary "
-			"as-is, then its open_document_tag. Never call it to link an earlier reconciliation without the user's confirmation."
+			"as-is, then its open_document_tag. Never call it to link an earlier reconciliation without the user's confirmation. "
+			"Never present the gap as final unless gap_is_final is true; with a warning (warning_codes) say what it "
+			"means and that corrections and decisions are made by the user in the document (open_document_tag)."
 		)
 		self.inputSchema = {
 			"type": "object",
@@ -182,7 +186,8 @@ class GetSummaryTool(_KashefReconTool):
 			"Current summary of a supplier reconciliation (KRC-...): counts, totals, gap (final or before review), "
 			"independent check and up to 10 rows needing attention. Reflects corrections and decisions made in Desk. "
 			"Paste markdown_summary as-is (it is already in the user's language and includes the attention table), "
-			"then its open_document_tag exactly."
+			"then its open_document_tag exactly. Never call the gap final unless gap_is_final is true; mention every "
+			"warning first; corrections and decisions are the user's, in the document."
 		)
 		self.inputSchema = {
 			"type": "object",

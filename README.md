@@ -142,6 +142,13 @@ gets **no side**, and nothing is read until a person chooses one.
 
 ## Review policy
 
+- **Line crops.** Each line read from a photo or PDF shows an approximate crop
+  of its page (the line and three rows around it) in its form, so the
+  reviewer sees the handwriting next to the values.
+- **A file is never refused for its side or content.** A side that looks
+  wrong, our books all cleared, a written total that doesn't match, or lines
+  with doubts are warnings, in Desk and in the chat.
+
 - **Warnings about our books** come first, in Desk and in the chat, in the
   user's language:
   - every line in our books is cleared (the export has paid items, not open

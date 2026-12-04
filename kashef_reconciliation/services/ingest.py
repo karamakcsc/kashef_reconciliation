@@ -16,6 +16,7 @@
 
 import base64
 import hashlib
+import io
 import json
 from collections import Counter
 from decimal import Decimal
@@ -24,7 +25,7 @@ import frappe
 from frappe import _
 from kashef_chat.utils import file_reader
 
-from kashef_reconciliation.services import extract, normalize, permissions, plausibility, settings
+from kashef_reconciliation.services import books, crops, extract, normalize, permissions, plausibility, settings
 from kashef_reconciliation.services import side as sides
 from kashef_reconciliation.services.permissions import RECON, STATEMENT
 
@@ -380,12 +381,8 @@ def _read_images(user, st):
 	frappe.db.commit()
 	_publish(user, st, "reading", 5)
 
-	file_doc = frappe.get_doc("File", {"file_url": st.source_file, "attached_to_name": st.name})
-	content = file_reader.read_file_bytes(file_doc)
-	ext = file_reader.file_extension(file_doc.file_name or st.source_file)
-	_page_count, images = extract.page_images(content, ext)
+	content, ext, images = _statement_images(st)
 	cfg = settings.get()
-	images = extract.prepare_images(images, cfg.get("image_preprocessing"))
 	texts = file_reader.pdf_page_texts(content)[1] if ext == "pdf" and cfg.get("use_pdf_text_layer") else None
 
 	primary = settings.reader("primary")
@@ -448,6 +445,54 @@ def _read_images(user, st):
 		ensure_ascii=False,
 	)
 	_lines_from_raw(user, st)
+	_save_crops(st, images)
+
+
+def _statement_images(st):
+	"""(file bytes, extension, page images as the reader sees them) of an image
+	statement's own private copy."""
+	file_doc = frappe.get_doc("File", {"file_url": st.source_file, "attached_to_name": st.name})
+	content = file_reader.read_file_bytes(file_doc)
+	ext = file_reader.file_extension(file_doc.file_name or st.source_file)
+	_page_count, images = extract.page_images(content, ext)
+	return content, ext, extract.prepare_images(images, settings.get().get("image_preprocessing"))
+
+
+def _save_crops(st, images):
+	"""An approximate crop of the page around each line (crops.py), for the
+	reviewer. Private and not attached (like the page units): served only by
+	api.line_crop after the statement's read check. Written with db_set, so
+	no new version of the statement. A failure costs the crops, never the
+	reading."""
+	try:
+		old = frappe.get_all(
+			"File",
+			filters={"file_name": ["like", f"{st.name}-line-%"], "attached_to_name": ["is", "not set"]},
+			pluck="name",
+		)
+		for name in old:
+			frappe.delete_doc("File", name, ignore_permissions=True, force=True)
+		by_page = {}
+		for line in st.lines:
+			by_page.setdefault(line.page or 1, []).append(line)
+		for page, lines in by_page.items():
+			if not 0 < page <= len(images):
+				continue
+			lines.sort(key=lambda l: l.line_no)
+			for line, crop in zip(lines, crops.page_crops(images[page - 1], len(lines)), strict=False):
+				buf = io.BytesIO()
+				crop.convert("RGB").save(buf, "JPEG", quality=crops.JPEG_QUALITY)
+				f = frappe.get_doc(
+					{
+						"doctype": "File",
+						"file_name": f"{st.name}-line-{line.line_no}.jpg",
+						"content": buf.getvalue(),
+						"is_private": 1,
+					}
+				).insert(ignore_permissions=True)
+				line.db_set("crop_url", f.file_url, update_modified=False)
+	except Exception:
+		frappe.log_error(title=f"Kashef Reconciliation: line crops of {st.name}", message=frappe.get_traceback())
 
 
 def _lines_from_raw(user, st):
@@ -524,6 +569,8 @@ def renormalize(user, name):
 			)
 		)
 	_lines_from_raw(user, st)
+	# The lines are new rows: their crops are made again from the stored file.
+	_save_crops(st, _statement_images(st)[2])
 	frappe.db.commit()
 	from kashef_reconciliation.services import review
 
@@ -742,8 +789,10 @@ def _resolve_side(given, kind, content, ext):
 				format_side = fmt.default_side
 			signals, party = normalize.sheet_side_signals(rows)
 	elif kind == "Spreadsheet":
+		# A given side is kept; the signals only feed a warning (side.resolve).
 		rows = extract.sheet_rows(content, ext)
-		party = normalize.sheet_side_signals(rows)[1] if rows else None
+		if rows:
+			signals, party = normalize.sheet_side_signals(rows)
 	side, confidence, reasons = sides.resolve(given, kind, format_side, signals)
 	return side, confidence, reasons, party
 
@@ -770,6 +819,22 @@ def describe(st, reused=False, side_confidence=None, side_reasons=None):
 		"format": st.format_profile,
 		"needs_format_approval": st.extraction_status == "Needs Format",
 		"needs_side": not st.side,
+		"warnings": books.statement_warnings(
+			st.side,
+			[
+				{
+					"cleared": l.cleared,
+					"struck": l.struck,
+					"check_flags": l.check_flags,
+					"uncertain_fields": l.uncertain_fields,
+				}
+				for l in st.lines
+			]
+			if st.extraction_status == "Ready"
+			else [],
+			st.check_status,
+			side_reasons or [],
+		),
 	}
 	if not st.side:
 		out["reply_instructions"] = (
@@ -792,6 +857,12 @@ def describe(st, reused=False, side_confidence=None, side_reasons=None):
 			"and do not start a reconciliation with this statement or say a result will follow. Do not offer to "
 			"convert, re-map or retry this file yourself: you can't. The only way forward is a file in a supported "
 			"layout (a photo or PDF of the statement, or a spreadsheet)."
+		)
+	elif out["warnings"]:
+		out["reply_instructions"] = (
+			"Tell the user each entry of `warnings` (computed from the file, in their language) before anything "
+			"else. The file was kept, not refused: if a side looks wrong, they can change it in Desk (Change Side); "
+			"doubtful lines are checked and corrected by them in Desk. Don't call any result final."
 		)
 	return out
 

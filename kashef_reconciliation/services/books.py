@@ -128,3 +128,36 @@ def warnings(ours, theirs, same_number_pairs=None):
 			}
 		)
 	return out
+
+
+# ---------------------------------------------------------------- one statement
+
+STATEMENT_WARNINGS = (
+	"side_may_be_wrong",
+	"side_set_by_format",
+	"our_books_all_cleared",
+	"written_total_mismatch",
+	"lines_with_doubts",
+)
+
+
+def statement_warnings(side, lines, check_status=None, side_reasons=()):
+	"""[{"code", ...values}] about one statement, before any matching: computed
+	values only (the agent and the chat see these, never the lines). lines:
+	dicts with cleared, struck, check_flags, uncertain_fields. A file is never
+	refused for these; the person decides (Change Side, a new export, Desk
+	corrections)."""
+	out = []
+	if "given_side_contradicts_file" in (side_reasons or ()):
+		out.append({"code": "side_may_be_wrong", "side": side})
+	if "given_side_overridden_by_format" in (side_reasons or ()):
+		out.append({"code": "side_set_by_format", "side": side})
+	live = [l for l in lines if not l.get("struck")]
+	if side == "Our Books" and live and all(l.get("cleared") for l in live):
+		out.append({"code": "our_books_all_cleared", "lines": len(live), "cleared": len(live)})
+	if check_status == "Mismatch":
+		out.append({"code": "written_total_mismatch"})
+	doubts = sum(1 for l in live if (l.get("check_flags") or "").strip() or (l.get("uncertain_fields") or "").strip())
+	if doubts:
+		out.append({"code": "lines_with_doubts", "count": doubts, "lines": len(live)})
+	return out
