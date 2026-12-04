@@ -583,6 +583,14 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
 
 ## Known limits
 
+- **Files attached in the chat reach the chat model** (found 2026-12-05,
+  decision pending). kashef_chat's generic attachment reader puts a
+  spreadsheet's text into the user message before any tool runs: about 3,000
+  characters (24 rows) of the SAP export on KRC-2026-00030. A scanned PDF
+  sends only a note, and its pages are read only if the model calls
+  `read_attachment`. The reconciliation tools themselves still return
+  computed values only, but this path breaks "the agent sees computed
+  numbers only". A fix needs a generic hook in kashef_chat.
 - Debit/credit ledgers are read as spreadsheets only. Reading one from a photo
   is deferred until there is a real sample to build and measure it on
   (decided 2026-12-05); no one-to-many matching, and no ERPNext
@@ -598,7 +606,68 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
 - The rich summary card and side review panel in Kashef chat.
 - Bulk actions beyond Fix Year, and per-line image crops.
 
-### Claude as reader: measurement (2026-12-05)
+### Reader choice (2026-12-05)
+
+**Decision (provisional): Claude Opus 5.5, split, primary reader alone.**
+Applied in Kashef Reconciliation Settings through the document (not SQL):
+
+| field | before | after |
+|---|---|---|
+| primary_reader_provider | (empty: chat's file reader, OpenAI File Reader / gpt-4.1-mini) | Claude Reader |
+| primary_model_override | (empty) | claude-opus-5-5 |
+| primary_image_mode | split | split |
+| enable_second_read | 1 (gpt-4.1 whole) | 0 |
+| consensus_mode | (empty = Second only) | Second only (inactive: no second reader) |
+
+- The old values are also kept in `local_samples/settings_before_reader_choice.json`.
+- Kashef Chat Settings' File Reading Provider is unchanged: the chat still
+  reads attachments with gpt-4.1-mini. That is a separate decision.
+
+**Why.** Opus was the only setup with zero silent errors on both readings
+and the fewest correct lines flagged (6-9), at 100% field accuracy. It took
+about the same time as Sonnet, at about twice the estimated cost: ~$0.07 a
+page against ~$0.036.
+- Cheaper alternative, if cost matters more: Sonnet 5.5 split +
+  gpt-4.1-mini split second. It also had 0 silent errors, but flagged 18-19
+  correct lines and took about twice as long.
+- Sonnet alone fails the first criterion: one silent date in one of two
+  readings.
+
+**Caveats.**
+1. One sample (3 pages, 39 rows). The whole difference between Sonnet split
+   and Opus is one date cell.
+2. The cost is an estimate, and lower than the real cost. Claude thinks by
+   default, and thinking tokens are billed as output but counted at the input
+   price here (tools_eval.PRICES).
+
+**To do:** measure again on 3-5 more handwritten statements once they are in
+`local_samples/`, before the choice is final.
+
+**Applied to KST-2026-00008** (re-read with the new settings, 3 Opus calls,
+about 40 s in the background; `reader_model` = "Claude Reader:
+claude-opus-5-5 (split)"):
+
+| | before (gpt-4.1-mini split + gpt-4.1 whole) | after (Opus split) |
+|---|---|---|
+| supplier total (true 17,270) | 18,680 | 17,270 |
+| fully correct rows of 39 | 22 | 39 |
+| silent errors | 7 | 0 |
+| correct rows flagged | 3 | 6 (date_order 5, sequence_break, amount_outlier) |
+
+KRC-2026-00029, re-run by the re-read itself:
+- **Counts:** 0/0/3/36/17 became 0/0/2/37/18; the gap went from 13,050 to
+  11,640.
+- **Suggestions:**
+  - 77↔74 (300 on 2026-03-10) is now a suggestion: 77 was read as 3000
+    before.
+  - 112↔109 stays.
+  - 114↔103 and 115↔104 (amount + date only, 7 days apart) are gone with the
+    corrected dates.
+- **Warnings:** all_cleared, mixed_company_codes and no_overlap, unchanged.
+- **Review decisions:** none had been made (56 Pending before, 57 after), so
+  none were reset.
+
+Measurement behind the decision:
 
 Sample: handwritten_pdf_3p (3 pages, 39 rows), prompt v2c, plausibility
 checks on, 2 independent readings per setup, 36 API calls.

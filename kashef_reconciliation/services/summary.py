@@ -129,11 +129,19 @@ def get_summary(user, name, lang=None):
 		frappe.get_cached_value("Company", rec.company, "default_currency") if rec.company else None
 	)
 	markdown = chat_text.summary_markdown(out, lang or _lang(), _precision(currency), currency)
+	codes = {w.get("code") for w in out["warning_codes"]}
 	tail = (
 		(
-			"Say clearly that the gap can't be explained from these files (they don't cover the same invoices "
-			"or period) and is not final. "
-			if any(w.get("code") in books.UNEXPLAINABLE for w in out["warning_codes"])
+			# Each case in its own words: on KRC-2026-00030 the agent turned
+			# no_overlap into "the periods and numbers don't overlap", the
+			# opposite of what it means.
+			"Say clearly that the gap can't be explained from these files and is not final: they cover the "
+			"same period and the same range of invoice numbers but hold different invoices (almost none "
+			"pair on the invoice number). Don't say the periods or numbers don't overlap. "
+			if "no_overlap" in codes
+			else "Say clearly that the gap can't be explained from these files and is not final: they are "
+			"for different periods. "
+			if "periods_dont_overlap" in codes
 			else ("" if out["gap_is_final"] else "Say clearly that the gap is BEFORE REVIEW and not final. ")
 		)
 		+ ("Mention every warning in the summary first. " if out["warnings"] else "")
