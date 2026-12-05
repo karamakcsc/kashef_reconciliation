@@ -476,6 +476,26 @@ function line_text(frm, side, row) {
 	);
 }
 
+function zoomed_reading(row) {
+	try {
+		return row.verify_values ? JSON.parse(row.verify_values) : null;
+	} catch (e) {
+		return null;
+	}
+}
+
+function zoomed_text(frm, zoomed) {
+	const names = { invoice_no: __("Invoice No"), doc_date: __("Date"), amount: __("Amount") };
+	return Object.keys(zoomed)
+		.map((f) => {
+			const v = zoomed[f];
+			const shown =
+				f === "doc_date" ? fmt_date(v) : f === "amount" ? format_currency(v, frm.doc.currency) : v;
+			return `${names[f] || esc(f)} ${ltr(esc(shown))}`;
+		})
+		.join(" · ");
+}
+
 function second_reading(row) {
 	try {
 		return row.second_read_values ? JSON.parse(row.second_read_values) : null;
@@ -521,6 +541,14 @@ function row_details_html(frm, row) {
 		parts.push(
 			`<div class="mb-1">${__(
 				"The second reading could not be matched to this line. Check the source page."
+			)}</div>`
+		);
+	}
+	const zoomed = zoomed_reading(row);
+	if (zoomed && Object.keys(zoomed).length) {
+		parts.push(
+			`<div class="mb-1"><b>${__("Zoomed reading")}:</b> ${zoomed_text(frm, zoomed)}. ${__(
+				"A closer look read this differently; the value read first is kept. Check the crop, then Correct if needed."
 			)}</div>`
 		);
 	}
@@ -749,9 +777,34 @@ function correct_dialog(frm, row) {
 				},
 		  ]
 		: [];
+	const zoomed = has_s ? zoomed_reading(row) : null;
+	const zoomed_fields =
+		zoomed && Object.keys(zoomed).length
+			? [
+					{
+						fieldname: "zoomed",
+						fieldtype: "HTML",
+						options: `<p class="small">${__("Zoomed reading of this line: {0}.", [
+							zoomed_text(frm, zoomed),
+						])}</p>`,
+					},
+					{
+						fieldname: "use_zoomed",
+						fieldtype: "Button",
+						label: __("Use zoomed reading"),
+						click: () => {
+							d.set_value("side", "supplier");
+							if (zoomed.invoice_no) d.set_value("invoice_no", zoomed.invoice_no);
+							if (zoomed.doc_date) d.set_value("doc_date", zoomed.doc_date);
+							if (zoomed.amount != null) d.set_value("amount", flt(zoomed.amount));
+						},
+					},
+			  ]
+			: [];
 	const d = new frappe.ui.Dialog({
 		title: __("Correct {0}", [row.invoice_no || ""]),
 		fields: [
+			...zoomed_fields,
 			...second_fields,
 			{
 				fieldname: "side",

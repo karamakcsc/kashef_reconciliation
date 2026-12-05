@@ -21,6 +21,8 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from itertools import pairwise
 
+from kashef_reconciliation.services import glyphs
+
 DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 FIELDS = ("invoice_no", "doc_date", "amount")
 Q3 = Decimal("0.001")
@@ -279,6 +281,19 @@ def lines_from_reading(output, page=1, unit_label=None):
 			for col, c in cells.items()
 			if col not in used and _is_remark(c.get("value"))
 		)
+		# Layer 2: the glyphs the reader listed must spell the value it wrote.
+		glyph_mismatch = []
+		for field, role, parse in (
+			("invoice_no", "invoice", parse_invoice),
+			("doc_date", "date", parse_date),
+			("amount", "amount", parse_amount),
+		):
+			cell = cells.get(roles[role]) if roles[role] else None
+			if cell and "glyphs" in cell and glyphs.disagrees(field, cell.get("glyphs"), cell.get("value"), parse):
+				glyph_mismatch.append(field)
+		flags = ["value_outside_column"] if outside else []
+		if glyph_mismatch:
+			flags.append("glyph_value_mismatch")
 		lines.append(
 			{
 				"page": page,
@@ -297,7 +312,8 @@ def lines_from_reading(output, page=1, unit_label=None):
 				],
 				"struck": bool(row.get("struck")),
 				"remarks": remarks[:500],
-				"check_flags": ["value_outside_column"] if outside else [],
+				"check_flags": flags,
+				"glyph_mismatch_fields": glyph_mismatch,
 			}
 		)
 		drop_amount_invoice(lines[-1])

@@ -61,6 +61,22 @@ PARTS_NOTE = (
 	"output a row that appears in two parts ONCE.\n"
 )
 
+# Layer 2 (per reader, <reader>_glyph_fields): a symbol-by-symbol guide and
+# a "glyphs" field written before each value. Off by default: the prompt and
+# the schema above stay exactly as measured until it is turned on. Examples are
+# invented.
+SHAPE_RULES = """Reading handwritten Arabic-Indic digits symbol by symbol (these rules come before any guess about what is plausible):
+• ٠ (zero) is a small DOT. ٥ (five) is a closed loop or circle. A circle is NEVER a zero, and a dot is never a five.
+• Zeros are dots, so every dot after a digit is one more digit. Count the dots one at a time: "٧••" is 700, "٧•" is 70, "٧•••" is 7000. Never add a zero that is not written, and never drop one that is.
+• A comma ("،" or ",") between digits is the decimal separator; a dot on the line is a zero. Where the decimal separator goes is decided by what is written, never by which amount looks reasonable.
+• ٢ has one tooth on top (like "c" or "<"), ٣ has two or three teeth (like "w"), ٤ looks like "ε". Count the teeth.
+• ١ is one straight stroke; ٦ has a hook at the top (like "7"). ٧ opens upward like "V"; ٨ opens downward like "Λ".
+• Dates: read the day, the month and the year separately, each digit by these rules, as written between the "/" marks."""
+
+GLYPH_GUIDE = "\n\n" + SHAPE_RULES + """
+• glyphs: for every number or date cell, FIRST write the symbols exactly as they appear, in writing order, one symbol per token separated by spaces: digits as Arabic-Indic ٠-٩ (Western 0-9 if printed that way), a dot-zero as •, "/" for a date separator, "," for a decimal comma. THEN write value from those same symbols. Text cells: glyphs "".
+  Invented examples: glyphs "٣ ٧ •" -> value "370"; glyphs "١ ٢ , ٥" -> value "12,5"; glyphs "٩ / ٤ / ٢ • ٢ ٦" -> value "9/4/2026"."""
+
 _CELL = {
 	"type": "object",
 	"additionalProperties": False,
@@ -116,6 +132,30 @@ PAGE_SCHEMA = {
 	},
 }
 
+_CELL_GLYPHS = {
+	"type": "object",
+	"additionalProperties": False,
+	# glyphs before value: the symbols are written down first.
+	"required": ["column", "glyphs", "value", "uncertain", "outside_column"],
+	"properties": {
+		"column": {"type": "string"},
+		"glyphs": {"type": "string"},
+		"value": {"type": "string"},
+		"uncertain": {"type": "boolean"},
+		"outside_column": {"type": "boolean"},
+	},
+}
+
+
+def page_schema(glyphs=False):
+	"""PAGE_SCHEMA, or the same with a glyphs field in every cell."""
+	if not glyphs:
+		return PAGE_SCHEMA
+	schema = json.loads(json.dumps(PAGE_SCHEMA))
+	schema["properties"]["rows"]["items"]["properties"]["cells"]["items"] = _CELL_GLYPHS
+	return schema
+
+
 FORMAT_ROLES = (
 	"invoice_no",
 	"doc_date",
@@ -165,11 +205,30 @@ def kind_of(ext):
 # ---------------------------------------------------------------- images
 
 
-def page_images(content, ext):
-	"""(page_count, [PIL image per page]); PDFs render every page (text layer or not)."""
-	if ext == "pdf":
-		return file_reader.render_pdf_pages(content)
-	return 1, [file_reader.load_image(content)]
+def page_images(content, ext, fit="Fixed"):
+	"""(page_count, [PIL image per page]); PDFs render every page (text layer or not).
+	fit "Adaptive": a PDF page whose digits are small at the default DPI is
+	rendered again at the DPI that gives vision.MIN_GLYPH_PX (at most
+	vision.MAX_DPI), instead of enlarging the bitmap later."""
+	if ext != "pdf":
+		return 1, [file_reader.load_image(content)]
+	count, images = file_reader.render_pdf_pages(content)
+	if fit != "Adaptive":
+		return count, images
+	import fitz
+
+	from kashef_reconciliation.services import vision
+
+	doc = fitz.open(stream=content, filetype="pdf")
+	out = []
+	for index, image in enumerate(images):
+		dpi = vision.dpi_for(vision.glyph_height(image), file_reader.PDF_RENDER_DPI, image.width, None)
+		if dpi > file_reader.PDF_RENDER_DPI:
+			pix = doc[index].get_pixmap(dpi=dpi, colorspace=fitz.csGRAY)
+			image = file_reader.load_image(pix.tobytes("png"))
+			image.info["render_dpi"] = dpi
+		out.append(image)
+	return count, out
 
 
 def split_parts(image, mode, strips=3, adaptive=False):
@@ -202,36 +261,54 @@ def prepare_images(images, enabled):
 
 
 def read_pages(images, reader, texts=None):
-	"""One structured request per page, in parallel. Returns [{"output", "parts", "error"}] in page order.
+	"""One structured request per page, in parallel. Returns [{"output", "parts",
+	"error", "fit"}] in page order.
 	texts: optional [text or None] per page (file_reader.pdf_page_texts); a page
-	with text is read from its text layer, without an image."""
+	with text is read from its text layer, without an image.
+	reader["fit"] "Adaptive" sizes the parts for the provider (services/vision.py);
+	"Fixed" (default) is the split used so far. Either way "fit" records what was
+	sent: part sizes, the provider's own scaling, the estimated digit height.
+	reader["glyphs"]: the glyph guide and a glyphs field per cell (layer 2)."""
+	from kashef_reconciliation.services import vision
+
 	llm = get_provider(reader["row"], model=reader["model"], timeout=reader["timeout"])
+	kind = vision.provider_kind(reader["row"], reader["model"])
+	glyphs = bool(reader.get("glyphs"))
+	schema = page_schema(glyphs)
+	base_prompt = TRANSCRIBE_TABLE_JSON_PROMPT + (GLYPH_GUIDE if glyphs else "")
 	jobs = []
 	for page_no, image in enumerate(images, 1):
 		text = (texts or [None] * len(images))[page_no - 1]
 		if text:
-			prompt = TRANSCRIBE_TABLE_JSON_PROMPT.replace("{parts_note}", TEXT_NOTE)
+			prompt = base_prompt.replace("{parts_note}", TEXT_NOTE)
 			prompt += f"\n\n<page_text>\n{text}\n</page_text>"
-			jobs.append((page_no, [("text", None)], [], prompt))
+			jobs.append((page_no, [("text", None)], [], prompt, {"fit": "text"}))
 			continue
-		parts = split_parts(image, reader["mode"], reader["strips"], reader.get("adaptive", False))
-		jpegs = [file_reader.image_to_jpeg(img) for _, img in parts]
+		if reader.get("fit") == "Adaptive" and kind:
+			mode = reader["mode"]
+			min_parts = 1 if mode == "whole" else 2 if mode == "split" else max(2, reader["strips"])
+			parts, fit = vision.fit_parts(image, kind, min_parts)
+			jpegs = [vision.jpeg(img) for _, img in parts]
+		else:
+			parts = split_parts(image, reader["mode"], reader["strips"], reader.get("adaptive", False))
+			jpegs = [file_reader.image_to_jpeg(img) for _, img in parts]
+			fit = vision.fixed_record(parts, kind, vision.glyph_height(image))
 		note = PARTS_NOTE.replace("{n}", str(len(parts))) if len(parts) > 1 else ""
-		prompt = TRANSCRIBE_TABLE_JSON_PROMPT.replace("{parts_note}", note)
-		jobs.append((page_no, parts, jpegs, prompt))
+		prompt = base_prompt.replace("{parts_note}", note)
+		jobs.append((page_no, parts, jpegs, prompt, fit))
 
 	def run(job):
-		page_no, parts, jpegs, prompt = job
+		page_no, parts, jpegs, prompt, fit = job
 		try:
 			reply = llm.send(
 				[{"role": "user", "content": prompt, "images": jpegs}],
-				response_schema=PAGE_SCHEMA,
+				response_schema=schema,
 				max_tokens=MAX_OUTPUT_TOKENS,
 			)
-			return {"page": page_no, "output": reply["parsed"], "parts": parts, "jpegs": jpegs, "error": None}
+			return {"page": page_no, "output": reply["parsed"], "parts": parts, "jpegs": jpegs, "error": None, "fit": fit}
 		except Exception as e:
 			# No frappe calls in worker threads; logged by the caller.
-			return {"page": page_no, "output": None, "parts": parts, "jpegs": jpegs, "error": repr(e)[:500]}
+			return {"page": page_no, "output": None, "parts": parts, "jpegs": jpegs, "error": repr(e)[:500], "fit": fit}
 
 	with ThreadPoolExecutor(max_workers=min(PAGE_WORKERS, len(jobs) or 1)) as pool:
 		return list(pool.map(run, jobs))

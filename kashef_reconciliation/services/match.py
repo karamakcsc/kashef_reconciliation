@@ -26,9 +26,12 @@ from kashef_reconciliation.services.normalize import with_year
 # plausibility doubt except duplicate_from_reading (the same invoice no. read
 # twice means one of the two lines is really another invoice). Failed checks
 # (year_implausible, amount_missing, balance_break, invoice_is_amount) still
-# force review.
+# force review. The glyphs disagreeing with the value and the zoomed check
+# disagreeing (2026-12-05) are reading doubts of the same kind as the second
+# reader disagreeing: the acceptance policy is unchanged.
 INFO_ON_EXACT_MATCH = frozenset(
-	{*plausibility.CHECKS, "readers_disagree", "value_outside_column"} - {"duplicate_from_reading"}
+	{*plausibility.CHECKS, "readers_disagree", "value_outside_column", "glyph_value_mismatch", "verify_disagree"}
+	- {"duplicate_from_reading"}
 )
 
 DEFAULT_CFG = {

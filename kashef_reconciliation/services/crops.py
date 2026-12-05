@@ -106,18 +106,18 @@ def table_area(image):
 	return (int(left / scale), int(top / scale), int((right + 1) / scale), int((bottom + 1) / scale), 1)
 
 
-def page_crops(image, n):
+def page_crops(image, n, max_width=MAX_WIDTH, upscale=1.0):
 	"""[crop image] for the n lines read from one page, in reading order. The
 	crop keeps the page's full width (amounts are often written beside the
-	table) and the table's rows: slot 0 is the column titles."""
+	table) and the table's rows: slot 0 is the column titles. upscale enlarges
+	each crop (LANCZOS) before the max_width cap, for the zoomed check."""
 	left, top, right, bottom, header = table_area(image)
 	area = (0, top, image.width, bottom)
 	out = []
 	for k in range(n):
 		crop = image.crop(row_box(image.size, area, k + header, n + header))
-		if crop.width > MAX_WIDTH:
-			crop = crop.resize(
-				(MAX_WIDTH, max(1, int(crop.height * MAX_WIDTH / crop.width))), Image.Resampling.LANCZOS
-			)
+		width = min(max_width, int(crop.width * upscale))
+		if width != crop.width:
+			crop = crop.resize((width, max(1, int(crop.height * width / crop.width))), Image.Resampling.LANCZOS)
 		out.append(crop)
 	return out

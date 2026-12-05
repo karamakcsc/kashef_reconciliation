@@ -57,6 +57,8 @@ POLICY_FLAGS = (
 	"struck",
 	"value_outside_column",
 	"readers_disagree",
+	"glyph_value_mismatch",
+	"verify_disagree",
 )
 
 # ---- Prices: the only place to edit them. -----------------------------------
@@ -107,6 +109,8 @@ def truth_lines(gt):
 			"doc_date": normalize.parse_date(r["date"]) if r.get("date") else None,
 			"amount": normalize.parse_amount(str(r["amount"])) if r.get("amount") not in (None, "") else None,
 			"annotation": r.get("annotation") or "",
+			# Fields written ambiguously: not an error when the reader marked them uncertain.
+			"ambiguous": r.get("ambiguous_if_uncertain") or [],
 		}
 		for r in gt["rows"]
 	]
@@ -195,14 +199,22 @@ def score(
 			used.add(ri)
 			t, l = truth[ti], lines[ri]
 			wrong = [f for f in FIELDS if not _same(f, t[f], l.get(f))]
+			ambiguous_ok = bool(wrong) and set(wrong) <= set(t.get("ambiguous") or []) <= set(
+				l.get("uncertain_fields") or []
+			)
+			if ambiguous_ok:
+				# Its flag is warranted: neither an error nor a needless doubt.
+				res["ambiguous_flagged"] = res.get("ambiguous_flagged", 0) + 1
+				wrong = []
 			for f in FIELDS:
 				field_ok[f] += f not in wrong
 			if t["annotation"] and (l.get("remarks") or l.get("annotation")):
 				res["annotation_seen"] += 1
 			if not wrong:
 				res["fully_correct"] += 1
-				res["flagged_correct"] += bool(flags[ri])
-				res["flagged_correct_policy"] += bool(_policy(flags[ri]))
+				if not ambiguous_ok:
+					res["flagged_correct"] += bool(flags[ri])
+					res["flagged_correct_policy"] += bool(_policy(flags[ri]))
 				continue
 			res["wrong_lines"] += 1
 			if flags[ri]:
@@ -390,7 +402,12 @@ def _reader(spec, base, adaptive=False):
 	if not spec:
 		return None
 	if "row" in spec:
-		return {**spec, "adaptive": adaptive or spec.get("adaptive", False)}
+		return {
+			**spec,
+			"adaptive": adaptive or spec.get("adaptive", False),
+			"fit": spec.get("fit") or "Fixed",
+			"glyphs": bool(spec.get("glyphs")),
+		}
 	from kashef_reconciliation.services import settings
 
 	row = settings._provider_row(spec["provider"]) if spec.get("provider") else base["row"]
@@ -401,7 +418,56 @@ def _reader(spec, base, adaptive=False):
 		"timeout": spec.get("timeout") or base["timeout"],
 		"strips": spec.get("strips") or base["strips"],
 		"adaptive": adaptive,
+		"fit": spec.get("fit") or "Fixed",
+		"glyphs": bool(spec.get("glyphs")),
 	}
+
+
+def _truth_index(lines, gt):
+	"""{line index: truth line}, aligned page by page as score() does."""
+	truth = truth_lines(gt)
+	out = {}
+	for page in sorted({t["page"] for t in truth} | {l.get("page") or 1 for l in lines}):
+		t_idx = [i for i, t in enumerate(truth) if t["page"] == page]
+		r_idx = [i for i, l in enumerate(lines) if (l.get("page") or 1) == page]
+		for a, b in normalize.align([truth[i] for i in t_idx], [lines[i] for i in r_idx]).items():
+			out[r_idx[b]] = truth[t_idx[a]]
+	return out
+
+
+def verify_stats(lines, picked, answers, gt):
+	"""What the zoomed check did, cell by cell, against the ground truth
+	(measurement only): agreed on a right / wrong value, disagreed and would
+	fix / would break the value if it were taken automatically, unread."""
+	from kashef_reconciliation.services import verify
+
+	truth_of = _truth_index(lines, gt)
+	by_key = {(a.get("id"), a.get("field")): a for a in answers or []}
+	keys = ("agreed_right", "agreed_wrong", "would_fix", "both_wrong", "would_break", "unread", "no_truth")
+	out = dict.fromkeys(keys, 0)
+	out["checked"] = len(picked)
+	out["examples"] = []
+	for i, f in picked:
+		line, t = lines[i], truth_of.get(i)
+		value = verify.parsed_answer(by_key.get((f"L{i}", f)), f, line)
+		if t is None:
+			out["no_truth"] += 1
+			continue
+		first_ok = _same(f, t[f], line.get(f))
+		if value is None:
+			kind = "unread"
+		elif verify.same(f, value, line.get(f)):
+			kind = "agreed_right" if first_ok else "agreed_wrong"
+		elif first_ok:
+			kind = "would_break"
+		else:
+			kind = "would_fix" if _same(f, t[f], value) else "both_wrong"
+		out[kind] += 1
+		if kind != "agreed_right":
+			out["examples"].append(
+				f"{kind}: inv {t['invoice_no']} {f}: truth {t[f]}, first {line.get(f)}, zoomed {value}"
+			)
+	return out
 
 
 def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
@@ -421,17 +487,26 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 	_folder, gt, statement = load_sample(sample)
 	content = open(statement, "rb").read()
 	ext = statement.rsplit(".", 1)[-1].lower()
-	_n, plain = extract.page_images(content, ext)
+	images_by_fit = {}
+
+	def plain_for(fit):
+		if fit not in images_by_fit:
+			images_by_fit[fit] = extract.page_images(content, ext, fit)[1]
+		return images_by_fit[fit]
+
 	prepared, texts_all = None, None
 	base = settings.reader("primary")
 	cache = {}
 
 	def stored(ps):
-		return [{"page": p["page"], "parts": len(p["parts"]), "output": p["output"]} for p in ps]
+		return [{"page": p["page"], "parts": len(p["parts"]), "output": p["output"], "fit": p.get("fit")} for p in ps]
 
 	def read(reader, images, texts, pre, rep):
 		row = reader["row"].provider_name
-		key = (row, reader["model"], reader["mode"], reader["strips"], pre, bool(texts), rep)
+		key = (
+			row, reader["model"], reader["mode"], reader["strips"], pre, bool(texts), rep,
+			reader.get("fit"), reader.get("glyphs"),
+		)
 		if key not in cache:
 			t0 = time.monotonic()
 			with _Meter() as meter:
@@ -440,8 +515,11 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 		return cache[key]
 
 	results = []
+	verify_cache = {}
 	for setup in setups or current_setups():
 		pre = bool(setup.get("preprocess"))
+		primary_fit = (setup.get("primary") or setup).get("fit") or "Fixed"
+		plain = plain_for(primary_fit)
 		if pre and prepared is None:
 			prepared = extract.prepare_images(plain, True)
 		images = prepared if pre else plain
@@ -472,13 +550,33 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 				lines = apply_consensus(lines, second_lines, lines_of_outputs(outputs[2])[0])
 				second_lines = None  # the vote replaces the second reader's highlight
 			calls = [c for u in used for c in u["calls"]]
+			seconds = sum(u["seconds"] for u in used)
+			vstats = None
+			if setup.get("verify") in ("Flagged only", "Flagged + risky"):
+				from kashef_reconciliation.services import plausibility, verify
+
+				vreader = _reader(setup.get("verify_reader"), base) or primary
+				picked = verify.select(lines, setup["verify"], plausibility.check(lines, stated))
+				vkey = (id(used[0]), setup["verify"], vreader["model"], rep)
+				if vkey not in verify_cache:
+					verify_cache[vkey] = verify.run(images, lines, picked, vreader, extract.SHAPE_RULES) if picked else {
+						"answers": [], "calls": [], "seconds": 0.0, "errors": []
+					}
+				got = verify_cache[vkey]
+				vstats = verify_stats(lines, picked, got["answers"], gt)
+				verify.decide(lines, picked, got["answers"])
+				vstats.update({"seconds": got["seconds"], "calls": len(got["calls"]), "errors": got["errors"]})
+				calls = calls + got["calls"]
+				seconds += got["seconds"]
 			label = setup.get("label") or f"{primary['model']} ({primary['mode']})"
 			res = score(lines, gt, second_lines, date.today(), written, stated)
 			res.update(
 				{
 					"label": f"{label} #{rep}",
 					# Readers run one after another in the pipeline.
-					"seconds": round(sum(u["seconds"] for u in used), 1),
+					"seconds": round(seconds, 1),
+					"verify": vstats,
+					"fit": [p.get("fit") for p in used[0]["pages"]],
 					"calls": len(calls),
 					"tokens": sum(c["tokens"] or 0 for c in calls),
 					"cost_usd": _cost(calls),
@@ -505,7 +603,9 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 		_save(sample, results)
 	print(table(results))
 	print("~USD is an estimate from tools_eval.PRICES (list prices; Claude: lower bound, see PRICES).")
-	print(f"API calls made: {sum(len(v['calls']) for v in cache.values())}")
+	print(
+		f"API calls made: {sum(len(v['calls']) for v in cache.values()) + sum(len(v['calls']) for v in verify_cache.values())}"
+	)
 	return results
 
 

@@ -48,7 +48,25 @@ def reader(which="primary"):
 		"timeout": s.reader_timeout_sec or 120,
 		"strips": max(2, s.strips_count or 3),
 		"adaptive": bool(s.get("image_preprocessing")),
+		"fit": s.get("image_fit") or "Fixed",
+		"glyphs": bool(s.get(f"{which}_glyph_fields")),
 	}
+
+
+def verify_mode():
+	"""Off / Flagged only / Flagged + risky (services/verify.py). Off by default."""
+	return get().get("verify_mode") or "Off"
+
+
+def verify_reader():
+	"""The reader of the zoomed check: its own provider/model, else the primary's."""
+	s = get()
+	primary = reader("primary")
+	row = _provider_row(s.get("verify_provider")) if s.get("verify_provider") else primary["row"]
+	model = (s.get("verify_model_override") or "").strip() or (
+		primary["model"] if row is primary["row"] else row.model
+	)
+	return {**primary, "row": row, "model": model}
 
 
 def consensus_mode():

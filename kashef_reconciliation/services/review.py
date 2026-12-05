@@ -49,6 +49,8 @@ MATCH_FLAGS = (
 	"invoice_is_amount",
 	"value_outside_column",
 	"readers_disagree",
+	"glyph_value_mismatch",
+	"verify_disagree",
 	*plausibility.CHECKS,
 )
 
@@ -111,6 +113,8 @@ def run_matching(user, name, rec=None):
 	)
 
 	second = json.loads(s_st.second_read_json or "{}").get("lines", {})
+	# Values the zoomed check read differently (services/verify.py), for the reviewer.
+	zoomed = json.loads(s_st.get("verify_json") or "{}").get("lines", {})
 	corrected = {l.name: set(json.loads(l.original_values or "{}")) for l in s_st.lines}
 	mismatch_by_line = {}
 	new_rows = []
@@ -131,12 +135,20 @@ def run_matching(user, name, rec=None):
 				if normalize.plausible_same_line(s, values):
 					second_values = {f: values.get(f) for f in normalize.FIELDS}
 			mismatch_by_line[s["ref"]] = mismatch
+		zoomed_values = None
+		if s:
+			zoomed_values = {
+				f: v
+				for f, v in (zoomed.get(str(s["line_no"])) or {}).items()
+				if f not in corrected.get(s["ref"], set())
+			} or None
 		new_rows.append(
 			{
 				"key": (s.get("ref") or "", o.get("ref") or ""),
 				"it": it,
 				"mismatch": mismatch,
 				"second": second_values,
+				"zoomed": zoomed_values,
 				"exclusion": exclusions.get(s.get("ref") or o.get("ref"))
 				if it["result"] == match.EXCLUDED
 				else None,
@@ -158,7 +170,7 @@ def run_matching(user, name, rec=None):
 	rows, changed = [], bool(removed)
 	for name, row in plan:
 		prev = existing.get(name)
-		values = _item_values(row["it"], row["mismatch"], prev, row["second"], row["exclusion"])
+		values = _item_values(row["it"], row["mismatch"], prev, row["second"], row["exclusion"], row["zoomed"])
 		if prev:
 			if rowsync.field_changes(prev.as_dict(), values, {f: item_types[f] for f in values}):
 				prev.update(values)
@@ -275,7 +287,7 @@ def _exclusions(rec):
 	return json.loads(rec.excluded_lines or "[]")
 
 
-def _item_values(it, mismatch, prev, second=None, exclusion=None):
+def _item_values(it, mismatch, prev, second=None, exclusion=None, zoomed=None):
 	s, o = it["s"] or {}, it["o"] or {}
 	same_inputs = bool(prev) and prev.input_fingerprint == it["fingerprint"]
 	needs_review, decision = rowsync.review_state(
@@ -321,6 +333,7 @@ def _item_values(it, mismatch, prev, second=None, exclusion=None):
 		**decision_fields,
 		"second_read_mismatch": ",".join(mismatch),
 		"second_read_values": json.dumps(second, default=str) if second else None,
+		"verify_values": json.dumps(zoomed, default=str) if zoomed else None,
 		"unit_label": s.get("unit_label"),
 		"supplier_line_ref": s.get("ref"),
 		"our_line_ref": o.get("ref"),
@@ -329,12 +342,20 @@ def _item_values(it, mismatch, prev, second=None, exclusion=None):
 
 
 def _check_detail(s_st, o_st):
-	return "\n".join(
-		[
-			_("Supplier statement: {0} — {1}").format(s_st.check_status or "None", s_st.check_detail or ""),
-			_("Our books: {0} — {1}").format(o_st.check_status or "None", o_st.check_detail or ""),
-		]
-	)
+	lines = [
+		_("Supplier statement: {0} — {1}").format(s_st.check_status or "None", s_st.check_detail or ""),
+		_("Our books: {0} — {1}").format(o_st.check_status or "None", o_st.check_detail or ""),
+	]
+	v = json.loads(s_st.get("verify_json") or "{}")
+	if v:
+		# The extra time and calls of the zoomed check (services/verify.py).
+		lines.append(
+			_("Zoomed check ({0}, {1}): {2} cells, {3} agreed, {4} read differently, {5} unread; {6} s, {7} calls").format(
+				v.get("mode"), v.get("model"), v.get("checked"), v.get("agreed"), v.get("disagreed"),
+				v.get("unread"), v.get("seconds"), v.get("calls"),
+			)
+		)
+	return "\n".join(lines)
 
 
 def _save(rec):

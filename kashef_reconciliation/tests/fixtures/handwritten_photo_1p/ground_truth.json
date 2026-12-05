@@ -1,0 +1,187 @@
+{
+ "source": "Anonymized: a 1-page handwritten phone photo, 22 rows confirmed by a person (invoice numbers, dates and amounts only). Measurement only.",
+ "expected_total": "5386.10",
+ "written_totals": [],
+ "rows": [
+  {
+   "n": 1,
+   "page": 1,
+   "invoice_no": "91",
+   "date": "2026-02-23",
+   "amount": "125",
+   "annotation": ""
+  },
+  {
+   "n": 2,
+   "page": 1,
+   "invoice_no": "108",
+   "date": "2026-04-07",
+   "amount": "20",
+   "annotation": ""
+  },
+  {
+   "n": 3,
+   "page": 1,
+   "invoice_no": "109",
+   "date": "2026-04-07",
+   "amount": "140",
+   "annotation": ""
+  },
+  {
+   "n": 4,
+   "page": 1,
+   "invoice_no": "110",
+   "date": "2026-04-07",
+   "amount": "176",
+   "annotation": ""
+  },
+  {
+   "n": 5,
+   "page": 1,
+   "invoice_no": "104",
+   "date": "2026-03-13",
+   "amount": "275",
+   "annotation": ""
+  },
+  {
+   "n": 6,
+   "page": 1,
+   "invoice_no": "103",
+   "date": "2026-03-31",
+   "amount": "200",
+   "annotation": ""
+  },
+  {
+   "n": 7,
+   "page": 1,
+   "invoice_no": "105",
+   "date": "2026-03-31",
+   "amount": "50",
+   "annotation": ""
+  },
+  {
+   "n": 8,
+   "page": 1,
+   "invoice_no": "106",
+   "date": "2026-03-31",
+   "amount": "175",
+   "annotation": ""
+  },
+  {
+   "n": 9,
+   "page": 1,
+   "invoice_no": "112",
+   "date": "2026-04-15",
+   "amount": "415",
+   "annotation": ""
+  },
+  {
+   "n": 10,
+   "page": 1,
+   "invoice_no": "115",
+   "date": "2026-04-15",
+   "amount": "50",
+   "annotation": ""
+  },
+  {
+   "n": 11,
+   "page": 1,
+   "invoice_no": "114",
+   "date": "2026-04-15",
+   "amount": "50",
+   "annotation": ""
+  },
+  {
+   "n": 12,
+   "page": 1,
+   "invoice_no": "113",
+   "date": "2026-04-15",
+   "amount": "374",
+   "annotation": ""
+  },
+  {
+   "n": 13,
+   "page": 1,
+   "invoice_no": "95",
+   "date": "2026-03-04",
+   "amount": "50",
+   "annotation": ""
+  },
+  {
+   "n": 14,
+   "page": 1,
+   "invoice_no": "98",
+   "date": "2026-03-09",
+   "amount": "295",
+   "annotation": ""
+  },
+  {
+   "n": 15,
+   "page": 1,
+   "invoice_no": "99",
+   "date": "2026-03-09",
+   "amount": "247",
+   "annotation": ""
+  },
+  {
+   "n": 16,
+   "page": 1,
+   "invoice_no": "100",
+   "date": "2026-03-11",
+   "amount": "69",
+   "annotation": ""
+  },
+  {
+   "n": 17,
+   "page": 1,
+   "invoice_no": "56",
+   "date": "2025-12-21",
+   "amount": "297.50",
+   "annotation": ""
+  },
+  {
+   "n": 18,
+   "page": 1,
+   "invoice_no": "9",
+   "date": "2025-09-16",
+   "amount": "1401",
+   "annotation": "",
+   "ambiguous_if_uncertain": [
+    "amount"
+   ],
+   "note": "Written «١٤٠١»: the dot may be a zero or a separator; not counted as an error if the reader marked the amount uncertain."
+  },
+  {
+   "n": 19,
+   "page": 1,
+   "invoice_no": "40",
+   "date": "2025-12-15",
+   "amount": "111",
+   "annotation": ""
+  },
+  {
+   "n": 20,
+   "page": 1,
+   "invoice_no": "79",
+   "date": "2026-01-28",
+   "amount": "210",
+   "annotation": ""
+  },
+  {
+   "n": 21,
+   "page": 1,
+   "invoice_no": "69",
+   "date": "2026-01-19",
+   "amount": "414.60",
+   "annotation": ""
+  },
+  {
+   "n": 22,
+   "page": 1,
+   "invoice_no": "68",
+   "date": "2026-01-19",
+   "amount": "241",
+   "annotation": ""
+  }
+ ]
+}

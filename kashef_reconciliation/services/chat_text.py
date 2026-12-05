@@ -165,6 +165,14 @@ REASONS = {
 		"A value was written outside its column",
 		"قيمة مكتوبة خارج عمودها",
 	),
+	"glyph_value_mismatch": (
+		"The symbols read don't spell the value read",
+		"الرموز المقروءة ما بتطابق القيمة المقروءة",
+	),
+	"verify_disagree": (
+		"A zoomed second look read a different value",
+		"القراءة المكبّرة طلعت قيمة مختلفة",
+	),
 }
 
 

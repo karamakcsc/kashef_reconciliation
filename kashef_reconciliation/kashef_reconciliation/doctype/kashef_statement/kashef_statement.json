@@ -45,6 +45,7 @@
   "header_raw",
   "letterhead_raw",
   "second_read_json",
+  "verify_json",
   "reading_raw"
  ],
  "fields": [
@@ -316,6 +317,15 @@
    "read_only": 1
   },
   {
+   "fieldname": "verify_json",
+   "fieldtype": "Long Text",
+   "label": "Zoomed Check",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The zoomed check of risky cells: what was checked, agreed and disagreed, and the zoomed values ({line_no: {field: value}}) for the reviewer. Values read are never replaced."
+  },
+  {
    "fieldname": "reading_raw",
    "fieldtype": "Code",
    "label": "Model Reading (raw)",
@@ -325,7 +335,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 03:30:00.000000",
+ "modified": "2026-12-05 04:30:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Statement",

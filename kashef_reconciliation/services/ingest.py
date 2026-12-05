@@ -453,13 +453,16 @@ def _read_images(user, st):
 	# re-applied later without paying for the reading again (renormalize()).
 	st.reading_raw = json.dumps(
 		{
-			"primary": [{"page": p["page"], "parts": len(p["parts"]), "output": p["output"]} for p in pages],
+			"primary": [
+				{"page": p["page"], "parts": len(p["parts"]), "output": p["output"], "fit": p.get("fit")}
+				for p in pages
+			],
 			"second": second_outputs,
 			"third": third_outputs,
 		},
 		ensure_ascii=False,
 	)
-	_lines_from_raw(user, st)
+	_lines_from_raw(user, st, images=images)
 	_save_crops(st, images)
 
 
@@ -469,7 +472,7 @@ def _statement_images(st):
 	file_doc = frappe.get_doc("File", {"file_url": st.source_file, "attached_to_name": st.name})
 	content = file_reader.read_file_bytes(file_doc)
 	ext = file_reader.file_extension(file_doc.file_name or st.source_file)
-	_page_count, images = extract.page_images(content, ext)
+	_page_count, images = extract.page_images(content, ext, settings.get().get("image_fit") or "Fixed")
 	return content, ext, extract.prepare_images(images, settings.get().get("image_preprocessing"))
 
 
@@ -510,7 +513,10 @@ def _save_crops(st, images):
 		frappe.log_error(title=f"Kashef Reconciliation: line crops of {st.name}", message=frappe.get_traceback())
 
 
-def _lines_from_raw(user, st):
+def _lines_from_raw(user, st, images=None):
+	"""Lines from the stored reading. images: the page images of a fresh read,
+	for the zoomed check (verify_mode); without them (renormalize) the stored
+	answers of an earlier check are applied again, with no model call."""
 	raw = json.loads(st.reading_raw)
 
 	def lines_of(outputs):
@@ -560,10 +566,69 @@ def _lines_from_raw(user, st):
 		breaks = normalize.running_balance_breaks([lines[i] for i in idx])
 		if breaks is not None:
 			balance_breaks.update(idx[b] for b in breaks)
+	_verify(st, raw, lines, stated, balance_breaks, images)
 	_store_lines(
 		st, lines, written_total=written, balance_breaks=balance_breaks, second=second, statement_date=stated
 	)
 	_set_status(st, "Ready")
+
+
+def _verify(st, raw, lines, stated, balance_breaks, images):
+	"""The zoomed check of risky cells (services/verify.py), before the lines are
+	stored. It only clears reading doubts or adds verify_disagree; values read
+	are never replaced. Its answers are kept in reading_raw["verify"]; the
+	zoomed values for the reviewer in verify_json ({line_no: {field: value}})."""
+	from kashef_reconciliation.services import verify
+
+	st.verify_json = None
+	stored = raw.get("verify") or {}
+	if images is not None:
+		mode = settings.verify_mode()
+		if mode == "Off":
+			return
+		extra = plausibility.check(lines, stated)
+		for i in balance_breaks:
+			extra.setdefault(i, []).append("balance_break")
+		picked = verify.select(lines, mode, extra)
+		if not picked:
+			return
+		reader = settings.verify_reader()
+		try:
+			got = verify.run(images, lines, picked, reader, extract.SHAPE_RULES)
+		except Exception:
+			frappe.log_error(title=f"Kashef Reconciliation: zoomed check of {st.name}", message=frappe.get_traceback())
+			return
+		for err in got["errors"]:
+			frappe.log_error(title=f"Kashef Reconciliation: zoomed check of {st.name}", message=err)
+		stored = {
+			"mode": mode,
+			"model": f"{reader['row'].provider_name}: {reader['model']}",
+			"line_count": len(lines),
+			"picked": picked,
+			"answers": got["answers"],
+			"seconds": got["seconds"],
+			"calls": len(got["calls"]),
+		}
+		raw["verify"] = stored
+		st.reading_raw = json.dumps(raw, ensure_ascii=False, default=str)
+	elif not stored or stored.get("line_count") != len(lines):
+		# Re-normalized into different lines: the answers no longer fit them.
+		return
+	result = verify.decide(lines, [tuple(p) for p in stored["picked"]], stored["answers"])
+	st.verify_json = json.dumps(
+		{
+			"model": stored["model"],
+			"mode": stored["mode"],
+			"seconds": stored["seconds"],
+			"calls": stored["calls"],
+			"checked": len(stored["picked"]),
+			"agreed": len(result["agreed"]),
+			"disagreed": len(result["disagreed"]),
+			"unread": len(result["unread"]),
+			"lines": {str(i + 1): l["verify_values"] for i, l in enumerate(lines) if l.get("verify_values")},
+		},
+		ensure_ascii=False,
+	)
 
 
 def renormalize(user, name):

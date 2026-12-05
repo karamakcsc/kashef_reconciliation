@@ -23,6 +23,7 @@
   "match_pass",
   "second_read_mismatch",
   "second_read_values",
+  "verify_values",
   "unit_label",
   "column_break_2",
   "reviewed_by",
@@ -165,6 +166,15 @@
    "hidden": 1
   },
   {
+   "fieldname": "verify_values",
+   "fieldtype": "Small Text",
+   "label": "Zoomed Reading",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Values the zoomed check read differently from the first reading (JSON). Shown to the reviewer; Correct can take them."
+  },
+  {
    "fieldname": "unit_label",
    "fieldtype": "Data",
    "label": "Source Unit",
@@ -223,7 +233,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 12:00:00.000000",
+ "modified": "2026-12-05 04:30:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Reconciliation Item",

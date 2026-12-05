@@ -21,6 +21,15 @@
   "third_image_mode",
   "image_preprocessing",
   "use_pdf_text_layer",
+  "reading_quality_section",
+  "image_fit",
+  "primary_glyph_fields",
+  "second_glyph_fields",
+  "third_glyph_fields",
+  "column_break_q1",
+  "verify_mode",
+  "verify_provider",
+  "verify_model_override",
   "matching_section",
   "amount_tolerance",
   "date_tolerance_days",
@@ -144,6 +153,62 @@
    "description": "A PDF page with a real text layer is read from its text, without an image. Scanned pages are still read as images."
   },
   {
+   "fieldname": "reading_quality_section",
+   "fieldtype": "Section Break",
+   "label": "Reading Quality"
+  },
+  {
+   "fieldname": "image_fit",
+   "fieldtype": "Select",
+   "label": "Image Fit",
+   "options": "Fixed\nAdaptive",
+   "default": "Fixed",
+   "description": "Fixed: the split used so far. Adaptive: parts sized for the reader's provider so it doesn't shrink them, a moderate upscale when digits are small, and PDFs rendered at the DPI that gives legible digits. Either way the reading records what was sent."
+  },
+  {
+   "fieldname": "primary_glyph_fields",
+   "fieldtype": "Check",
+   "label": "Primary: Glyphs Before Values",
+   "default": "0",
+   "description": "The reader lists each number's symbols before the value; a mismatch becomes a doubt (glyph_value_mismatch). Measure per model before turning it on."
+  },
+  {
+   "fieldname": "second_glyph_fields",
+   "fieldtype": "Check",
+   "label": "Second: Glyphs Before Values",
+   "default": "0"
+  },
+  {
+   "fieldname": "third_glyph_fields",
+   "fieldtype": "Check",
+   "label": "Third: Glyphs Before Values",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_q1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "verify_mode",
+   "fieldtype": "Select",
+   "label": "Zoomed Check",
+   "options": "Off\nFlagged only\nFlagged + risky",
+   "default": "Off",
+   "description": "After reading, enlarged line crops of doubtful cells (and, with + risky, cells often misread) are read again in one request per page. Agreement clears the reading doubt; disagreement keeps the value read and adds verify_disagree with the zoomed value for the reviewer. Never replaces a value."
+  },
+  {
+   "fieldname": "verify_provider",
+   "fieldtype": "Data",
+   "label": "Zoomed Check Provider",
+   "description": "Kashef Chat Settings provider row; empty: the primary reader's."
+  },
+  {
+   "fieldname": "verify_model_override",
+   "fieldtype": "Data",
+   "label": "Zoomed Check Model Override",
+   "description": "Empty: the primary reader's model."
+  },
+  {
    "fieldname": "matching_section",
    "fieldtype": "Section Break",
    "label": "Matching"
@@ -207,7 +272,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 12:00:00.000000",
+ "modified": "2026-12-05 04:30:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Reconciliation Settings",
