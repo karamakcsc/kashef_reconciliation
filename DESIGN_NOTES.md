@@ -734,6 +734,25 @@ error that every other layer missed, at no cost and with no needless flag
 here. S2 adds nothing over S1, costs $0.05-0.09 per page and gave a needless
 flag.
 
+**Decision (2026-12-05).** On demo-reconcile, `shape_check` was set On; the
+settings before the change are in
+`local_samples/settings_before_shape_check.json`. `closed_check` stays Off,
+and its code stays in the repository for a later measurement. The second
+reader and the zoomed check are unchanged. Why the closed check was not
+turned on (round 2, the better round):
+- It caught nothing the shape check missed. The one error it fixed, 140 read
+  1400 on both photo readings, the shape check had already flagged with the
+  same suggestion.
+- It missed the error that matters most. It agreed with the day 15 read 10 on
+  both photo readings, and every other layer misses that error too; only the
+  shape check catches it.
+- It flagged a correct cell: on one of the two photo runs, line 113 has a
+  correct day 15, written as a small round five, and the check suggested 10.
+  The shape check flagged 0 correct cells over 17 readings.
+- It costs $0.053-0.068 per photo page and $0.080-0.087 per PDF page, and it
+  asks about 30-70% of the cells. Round 1 was worse: it agreed with both
+  photo errors and flagged 7 correct PDF amounts.
+
 **Known limits.** One photo and one PDF, from two hands. 23-33% of the cells
 get no verdict. Thresholds were set while looking at these cells, so a new
 hand may need them measured again.
