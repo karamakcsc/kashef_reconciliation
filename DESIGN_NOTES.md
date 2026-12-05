@@ -552,15 +552,56 @@ checked again with enlarged line crops; the check never sees the value read.
   hit max_tokens 4000. Now 10 crops a request and 16000 tokens; a lost request
   changes nothing (its cells count as unread).
 
-**Recommendation** (not applied; settings unchanged): verify_mode "Flagged +
-risky", verify model Opus 5.5 (same Claude Reader row); image fit Fixed; glyphs
-off for gpt-4.1-mini, not decided for Opus/Sonnet. Added per page: ~$0.18-0.30
-and ~25-35 s (requests in parallel, inside the same background job).
+**Layer 2 on Opus (glyphs, Fixed fit), one reading per sample.** Photo:
+1 silent (the date 15 read 10 again), but two other misreads came back marked
+uncertain instead of silent; no cell broken that the plain readings had right.
+PDF: 0 silent, all cells right. Cost $0.145 against $0.095 (photo), 49 s against
+27 s. Layer 3 over it: the 15/10 date was read the same way by the zoomed
+check. Glyphs do not fix that misread. Not enabled.
 
-**Known limits.** Two samples only, one photo. A cell both readings get wrong
-the same way stays silent (1 of 6 here). Verification costs more than the
-reading. Glyphs on Opus/Sonnet, layer 1 on the PDF and Sonnet as the reader
-are not measured yet.
+**A second full Opus reading on shifted strips** (`split_parts(offset=0.5)`:
+cuts at 1/4 and 3/4, three parts). One shifted reading per sample was paired as
+the second reader with every stored Opus reading (scored like the pipeline's
+second read: a disagreement is a flag).
+
+| first reading | alone: silent / needless | + shifted second: silent / needless | + layer 3 (Opus): silent / needless |
+|---|---|---|---|
+| photo #1 | 2 / 3 | 0 / 6 | 1 / 3 |
+| photo #2 | 1 / 3 | 0 / 7 | not run |
+| photo site | 3 / 4 | 0 / 6 | 0 / 3 |
+| photo glyphs | 1 / 5 | 0 / 6 | 1 / 3 |
+| PDF earlier #1 | 0 / 6 | 0 / 7 | 0 / 6 |
+| PDF earlier #2 | 0 / 9 | 0 / 10 | 0 / 6 |
+| PDF #1 | 1 / 7 | 0 / 8 | 0 / 6 |
+| PDF site | 0 / 6 | 0 / 7 | 0 / 6 |
+| PDF glyphs | 0 / 6 | 0 / 7 | 0 / 6 |
+
+Exact cost per page: shifted second reading $0.12 (photo), $0.10 (PDF);
+layer 3 $0.28-0.31 (photo), $0.18 (PDF). Time: +29-38 s per statement when
+the second reader runs after the first.
+
+- The shift is what matters, not a second reading as such. All four plain Opus
+  readings of the photo read the same date 15 as 10. Paired with each other
+  they still leave 1-3 silent errors (computed from the stored readings, no
+  call). The shifted reading read that row right. Rows near a cut seem to be
+  read worse, and the same cut gives the same misread.
+- A second reading only flags; it adds 1-4 needless doubts per statement.
+  Layer 3 removes some (it clears "uncertain" when it agrees), and it offers a
+  value, which can be wrong (one suggestion read 247 as 3472).
+- One shifted reading per sample: its own variation is not measured. On the
+  PDF it misread one date, which only added a needless doubt.
+
+**Recommendation.** On demo-reconcile (decided 2026-12-05): verify_mode
+"Flagged + risky", verify model Opus 5.5 (Claude Reader), image fit Fixed,
+glyphs off. Measured since: an Opus second reader on shifted strips catches
+every silent error here, including the one layer 3 misses, at about half
+layer 3's cost, with more needless doubts. That needs a setting for the
+second reader's offset, which does not exist yet.
+
+**Known limits.** Two samples only, one photo, one shifted reading each. A
+cell the zoomed check misreads the same way stays silent (1 of 6 here).
+Layer 3 costs more than the reading. Layer 1 on the PDF and Sonnet as the
+reader are not measured; glyphs on Opus once per sample.
 
 ## Review usability (from the first real review on the POC site, 2026-11-05)
 
