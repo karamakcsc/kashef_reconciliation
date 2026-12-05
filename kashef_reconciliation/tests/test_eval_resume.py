@@ -33,3 +33,13 @@ class TestResumeHelpers(unittest.TestCase):
 	def test_plan_has_three_baselines(self):
 		setups, repeats, start = t.reading_quality_groups()[0]
 		self.assertEqual((repeats, start), (3, 1))
+
+
+class TestCost(unittest.TestCase):
+	def test_split_from_provider_counts_thinking_as_output(self):
+		from kashef_reconciliation import tools_eval
+
+		call = {"model": "claude-opus-5-5", "tokens": 11000, "out_chars": 300, "input_tokens": 8000, "output_tokens": 3000}
+		self.assertAlmostEqual(tools_eval._cost([call]), (8000 * 4 + 3000 * 20) / 1e6)
+		old = {"model": "claude-opus-5-5", "tokens": 11000, "out_chars": 300}
+		self.assertLess(tools_eval._cost([old]), tools_eval._cost([call]))

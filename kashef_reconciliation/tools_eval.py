@@ -342,7 +342,15 @@ class _Meter:
 				parsed = reply.get("parsed") or reply.get("content") or ""
 				out_chars = len(json.dumps(parsed, ensure_ascii=False))
 				with meter.lock:
-					meter.calls.append({"model": model, "tokens": reply.get("tokens_used"), "out_chars": out_chars})
+					meter.calls.append(
+						{
+							"model": model,
+							"tokens": reply.get("tokens_used"),
+							"out_chars": out_chars,
+							"input_tokens": reply.get("input_tokens"),
+							"output_tokens": reply.get("output_tokens"),
+						}
+					)
 				return reply
 
 			llm.send = metered
@@ -364,16 +372,21 @@ def _price(model):
 
 
 def _cost(calls):
-	"""Approximate USD. Output tokens are estimated from the JSON returned
-	(~3 characters per token for mixed Arabic/digits); the rest of the total
-	is input."""
+	"""USD at list price. With the provider's own input/output split (kashef_chat
+	since 2026-12-05) the cost is exact, thinking counted as output. Without it
+	(older kashef_chat), output is estimated from the JSON returned (~3
+	characters per token) and the rest is taken as input: about 25% low on a
+	model that thinks (Opus 5.5)."""
 	total = Decimal(0)
 	for c in calls:
 		price = _price(c["model"])
 		if not price or not c["tokens"]:
 			return None
-		out_t = min(c["tokens"], c["out_chars"] // 3)
-		in_t = c["tokens"] - out_t
+		if c.get("input_tokens") is not None and c.get("output_tokens") is not None:
+			in_t, out_t = c["input_tokens"], c["output_tokens"]
+		else:
+			out_t = min(c["tokens"], c["out_chars"] // 3)
+			in_t = c["tokens"] - out_t
 		total += (Decimal(in_t) * Decimal(str(price[0])) + Decimal(out_t) * Decimal(str(price[1]))) / 1_000_000
 	return float(round(total, 4))
 
@@ -420,6 +433,7 @@ def _reader(spec, base, adaptive=False):
 		"adaptive": adaptive,
 		"fit": spec.get("fit") or "Fixed",
 		"glyphs": bool(spec.get("glyphs")),
+		"offset": spec.get("offset") or 0.0,
 	}
 
 
@@ -505,7 +519,7 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 		row = reader["row"].provider_name
 		key = (
 			row, reader["model"], reader["mode"], reader["strips"], pre, bool(texts), rep,
-			reader.get("fit"), reader.get("glyphs"),
+			reader.get("fit"), reader.get("glyphs"), reader.get("offset"),
 		)
 		if key not in cache:
 			t0 = time.monotonic()

@@ -231,15 +231,28 @@ def page_images(content, ext, fit="Fixed"):
 	return count, out
 
 
-def split_parts(image, mode, strips=3, adaptive=False):
+def split_parts(image, mode, strips=3, adaptive=False, offset=0.0):
 	"""[(part_label, PIL image)] for an image mode: whole / split (top+bottom with
 	SPLIT_OVERLAP, as in Phase 0) / strips (n overlapping horizontal strips).
 	adaptive: cut at the least-inked row near each even cut (preprocess.quiet_cuts),
-	with half the overlap, so a cut rarely runs through a handwritten row."""
+	with half the overlap, so a cut rarely runs through a handwritten row.
+	offset: move every cut down by this share of a part's height (0.5 with
+	split: cuts at 1/4 and 3/4, three parts), so a second reading sees each row
+	at a different place in its part than the first (a reader option)."""
 	if mode == "whole":
 		return [("whole", image)]
 	n = 2 if mode == "split" else max(2, strips)
 	width, height = image.size
+	if offset and not adaptive:
+		overlap = int(height * SPLIT_OVERLAP)
+		cuts = [int((k + offset) * height / n) for k in range(n)]
+		edges = [0, *[c for c in cuts if 0 < c < height], height]
+		parts = []
+		for k in range(len(edges) - 1):
+			top = max(0, edges[k] - overlap)
+			bottom = min(height, edges[k + 1] + overlap)
+			parts.append((f"shifted {k + 1}", image.crop((0, top, width, bottom))))
+		return parts
 	if adaptive:
 		overlap = int(height * SPLIT_OVERLAP / 2)
 		edges = [0, *preprocess.quiet_cuts(image, n), height]
@@ -290,7 +303,9 @@ def read_pages(images, reader, texts=None):
 			parts, fit = vision.fit_parts(image, kind, min_parts)
 			jpegs = [vision.jpeg(img) for _, img in parts]
 		else:
-			parts = split_parts(image, reader["mode"], reader["strips"], reader.get("adaptive", False))
+			parts = split_parts(
+				image, reader["mode"], reader["strips"], reader.get("adaptive", False), reader.get("offset") or 0.0
+			)
 			jpegs = [file_reader.image_to_jpeg(img) for _, img in parts]
 			fit = vision.fixed_record(parts, kind, vision.glyph_height(image))
 		note = PARTS_NOTE.replace("{n}", str(len(parts))) if len(parts) > 1 else ""

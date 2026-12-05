@@ -547,8 +547,11 @@ function row_details_html(frm, row) {
 	const zoomed = zoomed_reading(row);
 	if (zoomed && Object.keys(zoomed).length) {
 		parts.push(
-			`<div class="mb-1"><b>${__("Zoomed reading")}:</b> ${zoomed_text(frm, zoomed)}. ${__(
-				"A closer look read this differently; the value read first is kept. Check the crop, then Correct if needed."
+			`<div class="mb-1"><b>${__("Zoomed suggestion (not confirmed)")}:</b> ${zoomed_text(
+				frm,
+				zoomed
+			)}. ${__(
+				"A closer look read this differently; it can be wrong too. The value read first is kept. Compare with the crop; Correct shows both next to it."
 			)}</div>`
 		);
 	}
@@ -778,20 +781,22 @@ function correct_dialog(frm, row) {
 		  ]
 		: [];
 	const zoomed = has_s ? zoomed_reading(row) : null;
+	// The zoomed reading is a second look by the model: it can be wrong too
+	// (one read 347 as 3472). It is shown next to the crop and the first value,
+	// and its button appears only once the crop is on screen.
 	const zoomed_fields =
 		zoomed && Object.keys(zoomed).length
 			? [
 					{
 						fieldname: "zoomed",
 						fieldtype: "HTML",
-						options: `<p class="small">${__("Zoomed reading of this line: {0}.", [
-							zoomed_text(frm, zoomed),
-						])}</p>`,
+						options: zoomed_compare_html(frm, row, zoomed),
 					},
 					{
 						fieldname: "use_zoomed",
 						fieldtype: "Button",
-						label: __("Use zoomed reading"),
+						label: __("Use zoomed suggestion"),
+						hidden: 1,
 						click: () => {
 							d.set_value("side", "supplier");
 							if (zoomed.invoice_no) d.set_value("invoice_no", zoomed.invoice_no);
@@ -850,6 +855,69 @@ function correct_dialog(frm, row) {
 		},
 	});
 	d.show();
+	if (zoomed_fields.length) show_zoomed_button_with_crop(d);
+}
+
+function line_crop_url(frm, row) {
+	return (
+		"/api/method/" +
+		API +
+		"line_crop?" +
+		$.param({ statement: frm.doc.supplier_statement, line: row.supplier_line_ref })
+	);
+}
+
+function zoomed_compare_html(frm, row, zoomed) {
+	const names = { invoice_no: __("Invoice No"), doc_date: __("Date"), amount: __("Amount") };
+	const first = { invoice_no: row.s_invoice_no, doc_date: row.s_date, amount: row.s_amount };
+	const shown = (f, v) =>
+		v == null || v === ""
+			? "—"
+			: f === "doc_date"
+			? fmt_date(v)
+			: f === "amount"
+			? format_currency(v, frm.doc.currency)
+			: v;
+	const rows = Object.keys(zoomed)
+		.map(
+			(f) => `<tr><td>${names[f] || esc(f)}</td>
+				<td>${ltr(esc(shown(f, first[f])))}</td>
+				<td>${ltr(esc(shown(f, zoomed[f])))}</td></tr>`
+		)
+		.join("");
+	const crop = frm.doc.supplier_statement
+		? `<img class="kashef-zoom-crop" src="${line_crop_url(frm, row)}"
+			style="max-width:100%;border:1px solid var(--border-color)">`
+		: "";
+	return `<div class="kashef-zoom-compare mb-3">
+		<div class="alert alert-warning small mb-2">${__(
+			"A closer look by the reader read this line differently. The zoomed reading is a suggestion, not a confirmed value: it can be wrong too. Compare both values with the handwriting below before you take either."
+		)}</div>
+		${crop}
+		<div class="kashef-zoom-nocrop text-muted small mb-2" style="display:none">${__(
+			"No crop of this line: open the source page and type the value you read there."
+		)}</div>
+		<table class="table table-sm table-bordered small mt-2 mb-0">
+			<thead><tr><th></th><th>${__("Read first (kept)")}</th><th>${__(
+				"Zoomed suggestion"
+			)}</th></tr></thead>
+			<tbody>${rows}</tbody>
+		</table>
+	</div>`;
+}
+
+function show_zoomed_button_with_crop(d) {
+	// The suggestion can be taken only while the handwriting is on screen.
+	const $img = d.$wrapper.find("img.kashef-zoom-crop");
+	const show = () => d.set_df_property("use_zoomed", "hidden", 0);
+	const missing = () => {
+		$img.remove();
+		d.$wrapper.find(".kashef-zoom-nocrop").show();
+	};
+	if (!$img.length) return missing();
+	const img = $img.get(0);
+	if (img.complete) return img.naturalWidth > 0 ? show() : missing();
+	$img.on("load", show).on("error", missing);
 }
 
 // ---------------------------------------------------------------- Fix Year

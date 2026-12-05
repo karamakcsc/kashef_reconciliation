@@ -245,3 +245,21 @@ class TestPolicy(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class TestShiftedSplit(unittest.TestCase):
+	def test_half_offset_moves_the_cuts(self):
+		image = Image.new("L", (1000, 1600), 255)
+		plain = extract.split_parts(image, "split")
+		shifted = extract.split_parts(image, "split", offset=0.5)
+		self.assertEqual(len(plain), 2)
+		self.assertEqual(len(shifted), 3)  # cuts at 1/4 and 3/4
+		pad = int(1600 * extract.SPLIT_OVERLAP)
+		self.assertEqual([p.height for _, p in shifted], [400 + pad, 800 + 2 * pad, 400 + pad])
+
+	def test_no_offset_is_unchanged(self):
+		image = Image.new("L", (1000, 1600), 255)
+		self.assertEqual(
+			[p.size for _, p in extract.split_parts(image, "split", offset=0.0)],
+			[p.size for _, p in extract.split_parts(image, "split")],
+		)

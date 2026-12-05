@@ -274,15 +274,24 @@ def run(images, lines, picked, reader, rules):
 				[{"role": "user", "content": prompt, "images": jpegs}], response_schema=SCHEMA, max_tokens=MAX_TOKENS
 			)
 			got = (reply.get("parsed") or {}).get("answers") or []
-			return got, reply.get("tokens_used"), len(json.dumps(got, ensure_ascii=False)), None
+			usage = (reply.get("input_tokens"), reply.get("output_tokens"))
+			return got, reply.get("tokens_used"), len(json.dumps(got, ensure_ascii=False)), usage, None
 		except Exception as e:
-			return [], None, 0, f"page {page_no}: {e!r}"[:300]
+			return [], None, 0, (None, None), f"page {page_no}: {e!r}"[:300]
 
 	answers, calls, errors = [], [], []
 	with ThreadPoolExecutor(max_workers=min(4, len(jobs) or 1)) as pool:
-		for got, tokens, out_chars, err in pool.map(ask, jobs):
+		for got, tokens, out_chars, (in_t, out_t), err in pool.map(ask, jobs):
 			answers += got
-			calls.append({"model": reader["model"], "tokens": tokens, "out_chars": out_chars})
+			calls.append(
+				{
+					"model": reader["model"],
+					"tokens": tokens,
+					"out_chars": out_chars,
+					"input_tokens": in_t,
+					"output_tokens": out_t,
+				}
+			)
 			if err:
 				errors.append(err)
 	return {"answers": answers, "calls": calls, "seconds": round(time.monotonic() - t0, 1), "errors": errors}

@@ -539,12 +539,15 @@ checked again with enlarged line crops; the check never sees the value read.
   doubts. It agreed with one wrong amount that Opus caught.
 - "Flagged only" caught none of them: a silent error has, by definition, no
   flag to select it. It only clears needless doubts.
-- "Flagged + risky" picks almost every cell (59/66, 116/117): the risky rule
-  (amount ending in 0, with decimals or starting with 2/3/4; a day or month with
-  0/2/3/4/5/9; invoice digits in the confusable groups) covers most handwritten
-  values. In practice it is a zoomed second reading of every line, priced so:
-  about 3x the reading on the photo (one dense page) and about 2x on the PDF
-  (its reading estimated at ~$0.26 from the tools_eval figure).
+- **"Flagged + risky" is not a selective check.** The risky rule (amount
+  ending in 0, with decimals or starting with 2/3/4; a day or month with
+  0/2/3/4/5/9; invoice digits in the confusable groups) selects about 90% of
+  the cells in practice: 59 of 66 on the photo (89%), 116 of 117 on the PDF
+  (99%). Handwritten values are mostly made of the confusable digits. So
+  layer 3 is a second, zoomed reading of nearly every line, priced as such:
+  about 3x the reading on the photo (one dense page) and about 2x on the PDF.
+  A narrower rule would miss the errors: every one of the six was a "risky"
+  cell and none had a flag.
 - First run lost a whole request: 20 crops x 3 questions, and Opus's thinking
   hit max_tokens 4000. Now 10 crops a request and 16000 tokens; a lost request
   changes nothing (its cells count as unread).
