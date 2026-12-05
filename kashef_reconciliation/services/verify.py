@@ -40,6 +40,11 @@ FLAG_FIELDS = {
 	"columns_swapped": ("invoice_no", "amount"),
 	"value_outside_column": FIELDS,
 	"readers_disagree": FIELDS,
+	# The shape and closed checks (services/shape_check.py, closed_check.py);
+	# a line's own flag_fields names the cells when it has them.
+	"zero_count_mismatch": ("amount",),
+	"loop_dot_mismatch": ("doc_date",),
+	"closed_check_disagree": ("doc_date", "amount"),
 }
 # Arabic-Indic digits that are easy to mistake for each other in handwriting:
 # a dot zero and a round five (٠ ٥), the tooth count of two/three/four (٢ ٣ ٤),
@@ -102,8 +107,9 @@ def flagged_fields(line, flags=()):
 	those stored on it (plausibility flags computed later)."""
 	out = set(line.get("uncertain_fields") or [])
 	all_flags = set(line.get("check_flags") or []) | set(flags)
+	own = line.get("flag_fields") or {}
 	for f in all_flags:
-		out |= set(FLAG_FIELDS.get(f, ()))
+		out |= set(own.get(f) or FLAG_FIELDS.get(f, ()))
 	if "glyph_value_mismatch" in all_flags:
 		out |= set(line.get("glyph_mismatch_fields") or FIELDS)
 	return out

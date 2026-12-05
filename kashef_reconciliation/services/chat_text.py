@@ -173,6 +173,18 @@ REASONS = {
 		"A zoomed second look read a different value",
 		"القراءة المكبّرة طلعت قيمة مختلفة",
 	),
+	"zero_count_mismatch": (
+		"The dots written after the amount's last digit don't match the zeros read",
+		"عدد النقاط المكتوبة بعد آخر رقم بالمبلغ ما بيطابق الأصفار المقروءة",
+	),
+	"loop_dot_mismatch": (
+		"A five (round mark) and a zero (dot) in the date may be mixed up",
+		"ممكن الخمسة (الدائرة) والصفر (النقطة) بالتاريخ ملتبسين",
+	),
+	"closed_check_disagree": (
+		"A closed check of the dots and round marks disagrees with the value read",
+		"فحص النقاط والدوائر ما اتفق مع القيمة المقروءة",
+	),
 }
 
 

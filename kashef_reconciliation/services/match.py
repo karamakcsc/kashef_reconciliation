@@ -28,9 +28,19 @@ from kashef_reconciliation.services.normalize import with_year
 # (year_implausible, amount_missing, balance_break, invoice_is_amount) still
 # force review. The glyphs disagreeing with the value and the zoomed check
 # disagreeing (2026-12-05) are reading doubts of the same kind as the second
-# reader disagreeing: the acceptance policy is unchanged.
+# reader disagreeing: the acceptance policy is unchanged. So are the shape and
+# closed checks' doubts (a count of dots or loops that differs from the value
+# read).
+VALUE_CHECK_FLAGS = ("zero_count_mismatch", "loop_dot_mismatch", "closed_check_disagree")
 INFO_ON_EXACT_MATCH = frozenset(
-	{*plausibility.CHECKS, "readers_disagree", "value_outside_column", "glyph_value_mismatch", "verify_disagree"}
+	{
+		*plausibility.CHECKS,
+		"readers_disagree",
+		"value_outside_column",
+		"glyph_value_mismatch",
+		"verify_disagree",
+		*VALUE_CHECK_FLAGS,
+	}
 	- {"duplicate_from_reading"}
 )
 

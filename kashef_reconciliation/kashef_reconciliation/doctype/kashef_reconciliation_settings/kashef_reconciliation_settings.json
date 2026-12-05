@@ -31,6 +31,10 @@
   "verify_mode",
   "verify_provider",
   "verify_model_override",
+  "shape_check",
+  "closed_check",
+  "closed_check_provider",
+  "closed_check_model_override",
   "matching_section",
   "amount_tolerance",
   "date_tolerance_days",
@@ -219,6 +223,36 @@
    "description": "Empty: the primary reader's model."
   },
   {
+   "fieldname": "shape_check",
+   "fieldtype": "Select",
+   "label": "Shape Check",
+   "options": "Off\nOn",
+   "default": "Off",
+   "description": "After reading, the amount and date cells are cut from the page and their marks counted, with no model: the dots after an amount's last digit against the zeros read, and in a date a full-size mark where 0 was read or a dot where 5 was. A difference adds zero_count_mismatch / loop_dot_mismatch with the count as a suggestion for the reviewer, and the cell joins the zoomed check. Never replaces a value. Needs opencv; without it the check skips itself and says why."
+  },
+  {
+   "fieldname": "closed_check",
+   "fieldtype": "Select",
+   "label": "Closed Check",
+   "options": "Off\nOn",
+   "default": "Off",
+   "description": "After reading, the cells most prone to the zero and five misreads (amounts ending in 0, days and months holding 0 or 5, cells the shape check doubts) are sent alone, cleaned and enlarged, with closed questions (how many dots after the last digit; dot or loop per symbol), never the value read. An answer that disagrees adds closed_check_disagree with the answer as a suggestion. Never replaces a value, never clears a doubt."
+  },
+  {
+   "fieldname": "closed_check_provider",
+   "fieldtype": "Data",
+   "label": "Closed Check Provider",
+   "depends_on": "eval:doc.closed_check=='On'",
+   "description": "Kashef Chat Settings provider row; empty: the primary reader's."
+  },
+  {
+   "fieldname": "closed_check_model_override",
+   "fieldtype": "Data",
+   "label": "Closed Check Model Override",
+   "depends_on": "eval:doc.closed_check=='On'",
+   "description": "Empty: the primary reader's model."
+  },
+  {
    "fieldname": "matching_section",
    "fieldtype": "Section Break",
    "label": "Matching"
@@ -282,7 +316,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 04:30:00.000000",
+ "modified": "2026-12-05 23:59:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Reconciliation Settings",

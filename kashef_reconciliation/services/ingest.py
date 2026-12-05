@@ -574,11 +574,125 @@ def _lines_from_raw(user, st, images=None):
 		breaks = normalize.running_balance_breaks([lines[i] for i in idx])
 		if breaks is not None:
 			balance_breaks.update(idx[b] for b in breaks)
+	checks = _value_checks(st, raw, lines, fresh=images is not None)
 	_verify(st, raw, lines, stated, balance_breaks, images, second)
+	if checks:
+		stored = json.loads(st.verify_json or "{}")
+		stored["checks"] = checks
+		st.verify_json = json.dumps(stored, ensure_ascii=False, default=str)
 	_store_lines(
 		st, lines, written_total=written, balance_breaks=balance_breaks, second=second, statement_date=stated
 	)
 	_set_status(st, "Ready")
+
+
+def _original_images(st):
+	"""The statement's pages as rendered, before any preparation for the reader
+	(the shape check measures the handwriting as written)."""
+	file_doc = frappe.get_doc("File", {"file_url": st.source_file, "attached_to_name": st.name})
+	content = file_reader.read_file_bytes(file_doc)
+	ext = file_reader.file_extension(file_doc.file_name or st.source_file)
+	return extract.page_images(content, ext, settings.get().get("image_fit") or "Fixed")[1]
+
+
+def _value_checks(st, raw, lines, fresh):
+	"""The shape and closed checks (services/shape_check.py, closed_check.py),
+	before the zoomed check, so the cells they doubt join it. They never change
+	a value: a doubt adds zero_count_mismatch / loop_dot_mismatch /
+	closed_check_disagree on the line and a suggestion for the reviewer.
+	On a fresh read their results are kept in reading_raw; on renormalize the
+	kept results are applied again when the lines are the same, with no model
+	call. Returns {line_no: {field: {"value", "suggest", "why", "source"}}}."""
+	from kashef_reconciliation.services import closed_check, shape_check
+
+	shape_on, closed_on = settings.shape_check_on(), settings.closed_check_on()
+	if fresh:
+		raw.pop("shape_check", None)
+		raw.pop("closed_check", None)
+		if shape_on or closed_on:
+			try:
+				_run_value_checks(st, raw, lines, shape_on, closed_on)
+			except Exception:
+				frappe.log_error(title=f"Kashef Reconciliation: shape/closed check of {st.name}", message=frappe.get_traceback())
+			st.reading_raw = json.dumps(raw, ensure_ascii=False, default=str)
+	suggestions = {}
+
+	def suggest(i, field, value, why, source):
+		parsed = normalize.parse_amount(value) if field == "amount" else normalize.parse_date(value)
+		if parsed is None:
+			return
+		suggestions.setdefault(str(i + 1), {})[field] = {"value": parsed, "suggest": value, "why": why, "source": source}
+
+	def doubt(i, flag, field):
+		line = lines[i]
+		if flag not in (line.get("check_flags") or []):
+			line["check_flags"] = [*(line.get("check_flags") or []), flag]
+		own = line.setdefault("flag_fields", {})
+		own[flag] = sorted({*own.get(flag, []), field})
+
+	kept = raw.get("shape_check") or {}
+	results = {}
+	if kept.get("line_count") == len(lines):
+		results = {int(i): per for i, per in (kept.get("results") or {}).items()}
+		if kept.get("on"):
+			for i, per in results.items():
+				for field, res in per.items():
+					if res.get("status") != "mismatch":
+						continue
+					doubt(i, res["code"], field)
+					value = res.get("suggest")
+					if isinstance(value, dict):
+						value = closed_check._date_suggestion(lines[i], value)
+					if value:
+						suggest(i, field, value, res.get("why") or "", "shape")
+	kept = raw.get("closed_check") or {}
+	if kept.get("line_count") == len(lines):
+		got = closed_check.decide(
+			lines, [tuple(p) for p in kept["picked"]], kept["answers"], results if (raw.get("shape_check") or {}).get("on") else None
+		)
+		for (i, field), s in got["suggestions"].items():
+			doubt(i, "closed_check_disagree", field)
+			why = s["why"] + ("; the shape check counts the same" if s["with_shape"] else "")
+			if s["suggest"]:
+				suggest(i, field, s["suggest"], why, "closed")
+	return suggestions
+
+
+def _run_value_checks(st, raw, lines, shape_on, closed_on):
+	"""Locate the cells and run the checks that are on; results into raw."""
+	from kashef_reconciliation.services import closed_check, shape_check
+
+	if not shape_check.available():
+		raw["shape_check"] = {"on": shape_on, "line_count": len(lines), "skipped": {"all": "opencv (cv2) or numpy not installed"}, "results": {}}
+		return
+	pages = _original_images(st)
+	info = {o["page"]: shape_check.roles_from_output(o["output"]) for o in raw["primary"] if o.get("output")}
+	cells, skipped = shape_check.locate(pages, info, lines)
+	results = shape_check.check_lines(pages, info, lines, cells)["results"]
+	raw["shape_check"] = {
+		"on": shape_on,
+		"line_count": len(lines),
+		"skipped": skipped,
+		"results": {str(i): per for i, per in results.items()},
+	}
+	if not closed_on:
+		return
+	picked = closed_check.targets(lines, cells, results if shape_on else None)
+	if not picked:
+		return
+	reader = settings.closed_check_reader()
+	got = closed_check.run(lines, cells, picked, reader)
+	for err in got["errors"]:
+		frappe.log_error(title=f"Kashef Reconciliation: closed check of {st.name}", message=err)
+	raw["closed_check"] = {
+		"model": f"{reader['row'].provider_name}: {reader['model']}",
+		"line_count": len(lines),
+		"picked": picked,
+		"share": closed_check.share(lines, picked),
+		"answers": got["answers"],
+		"seconds": got["seconds"],
+		"calls": got["calls"],
+	}
 
 
 def _verify(st, raw, lines, stated, balance_breaks, images, second=None):

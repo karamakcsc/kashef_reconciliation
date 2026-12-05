@@ -59,6 +59,9 @@ POLICY_FLAGS = (
 	"readers_disagree",
 	"glyph_value_mismatch",
 	"verify_disagree",
+	"zero_count_mismatch",
+	"loop_dot_mismatch",
+	"closed_check_disagree",
 )
 
 # ---- Prices: the only place to edit them. -----------------------------------

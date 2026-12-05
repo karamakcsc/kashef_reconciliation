@@ -24,6 +24,7 @@
   "second_read_mismatch",
   "second_read_values",
   "verify_values",
+  "check_suggestions",
   "unit_label",
   "column_break_2",
   "reviewed_by",
@@ -175,6 +176,15 @@
    "description": "Values the zoomed check read differently from the first reading (JSON). Shown to the reviewer; Correct can take them."
   },
   {
+   "fieldname": "check_suggestions",
+   "fieldtype": "Small Text",
+   "label": "Check Suggestions",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "What the shape and closed checks suggest for this line (JSON {field: {suggest, why, source}}), for the reviewer only; never applied."
+  },
+  {
    "fieldname": "unit_label",
    "fieldtype": "Data",
    "label": "Source Unit",
@@ -233,7 +243,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 04:30:00.000000",
+ "modified": "2026-12-05 23:59:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Reconciliation Item",

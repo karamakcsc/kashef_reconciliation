@@ -73,6 +73,27 @@ def verify_reader():
 	return {**primary, "row": row, "model": model}
 
 
+def shape_check_on():
+	"""The shape check (services/shape_check.py). Off by default."""
+	return get().get("shape_check") == "On"
+
+
+def closed_check_on():
+	"""The closed check (services/closed_check.py). Off by default."""
+	return get().get("closed_check") == "On"
+
+
+def closed_check_reader():
+	"""The reader of the closed check: its own provider/model, else the primary's."""
+	s = get()
+	primary = reader("primary")
+	row = _provider_row(s.get("closed_check_provider")) if s.get("closed_check_provider") else primary["row"]
+	model = (s.get("closed_check_model_override") or "").strip() or (
+		primary["model"] if row is primary["row"] else row.model
+	)
+	return {**primary, "row": row, "model": model}
+
+
 def consensus_mode():
 	"""Off / Second only / Tie-break. "Second only" (the default) is the
 	behaviour before the setting existed: the second reading runs when
