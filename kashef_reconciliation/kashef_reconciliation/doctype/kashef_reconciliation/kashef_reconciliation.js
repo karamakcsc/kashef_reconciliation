@@ -484,6 +484,17 @@ function zoomed_reading(row) {
 	}
 }
 
+function hints_text(frm, hints) {
+	const names = { doc_date: __("Date"), amount: __("Amount") };
+	return Object.keys(hints)
+		.map((f) => {
+			const h = hints[f];
+			const shown = f === "doc_date" ? fmt_date(h.value) : format_currency(h.value, frm.doc.currency);
+			return `${names[f] || esc(f)} ${ltr(esc(shown))} <span class="text-muted">(${esc(h.why || "")})</span>`;
+		})
+		.join(" · ");
+}
+
 function zoomed_text(frm, zoomed) {
 	const names = { invoice_no: __("Invoice No"), doc_date: __("Date"), amount: __("Amount") };
 	return Object.keys(zoomed)
@@ -494,6 +505,35 @@ function zoomed_text(frm, zoomed) {
 			return `${names[f] || esc(f)} ${ltr(esc(shown))}`;
 		})
 		.join(" · ");
+}
+
+function check_hints(row) {
+	try {
+		return row.check_suggestions ? JSON.parse(row.check_suggestions) : null;
+	} catch (e) {
+		return null;
+	}
+}
+
+// The supplier amount is ours times or divided by 10 or 100, on a line paired
+// with ours by the same invoice number: the usual trailing-zero misread. A help
+// for the reviewer only, built from our books' amount; it fills the field and
+// the reviewer saves the correction as usual. Pure.
+function scale_hint(row) {
+	if (!row.supplier_line_ref || !row.our_line_ref) return null;
+	if (!row.s_invoice_no || String(row.s_invoice_no) !== String(row.o_invoice_no)) return null;
+	const s = flt(row.s_amount);
+	const o = flt(row.o_amount);
+	if (!s || !o || s === o) return null;
+	for (const [label, k] of [
+		["÷10", 10],
+		["×10", 0.1],
+		["÷100", 100],
+		["×100", 0.01],
+	]) {
+		if (Math.abs(s - o * k) < 0.005) return { label, value: s / k };
+	}
+	return null;
 }
 
 function second_reading(row) {
@@ -552,6 +592,14 @@ function row_details_html(frm, row) {
 				zoomed
 			)}. ${__(
 				"A closer look at this line, a suggestion that can be wrong. The value read first is kept; Correct shows every reading next to the crop."
+			)}</div>`
+		);
+	}
+	const hints = check_hints(row);
+	if (hints && Object.keys(hints).length) {
+		parts.push(
+			`<div class="mb-1"><b>${__("Check suggestion (not confirmed)")}:</b> ${hints_text(frm, hints)}. ${__(
+				"A count of the dots and round marks in the handwriting, a suggestion that can be wrong. The value read first is kept; Correct shows it next to the crop."
 			)}</div>`
 		);
 	}
@@ -752,17 +800,26 @@ function correct_dialog(frm, row) {
 	const second = has_s ? second_reading(row) : null;
 	const zoomed = has_s ? zoomed_reading(row) : null;
 	const has_zoomed = !!(zoomed && Object.keys(zoomed).length);
+	const hints = has_s ? check_hints(row) : null;
+	const has_hints = !!(hints && Object.keys(hints).length);
+	const scale = has_s ? scale_hint(row) : null;
 	// Every other reading of the line sits in one table next to its crop: the
 	// first (kept), the second reader's, the zoomed check's. Either can be wrong
 	// (a zoomed check read 347 as 3472), so their buttons appear only once the
 	// crop is on screen.
 	const compare_fields =
-		second || has_zoomed
+		second || has_zoomed || has_hints || scale
 			? [
 					{
 						fieldname: "compare",
 						fieldtype: "HTML",
-						options: readings_compare_html(frm, row, second, has_zoomed ? zoomed : null),
+						options: readings_compare_html(
+							frm,
+							row,
+							second,
+							has_zoomed ? zoomed : null,
+							has_hints ? hints : null
+						),
 					},
 					...(second
 						? [
@@ -791,6 +848,39 @@ function correct_dialog(frm, row) {
 										if (zoomed.invoice_no) d.set_value("invoice_no", zoomed.invoice_no);
 										if (zoomed.doc_date) d.set_value("doc_date", zoomed.doc_date);
 										if (zoomed.amount != null) d.set_value("amount", flt(zoomed.amount));
+									},
+								},
+						  ]
+						: []),
+					...(has_hints
+						? [
+								{
+									fieldname: "use_check",
+									fieldtype: "Button",
+									label: __("Use check suggestion"),
+									hidden: 1,
+									click: () => {
+										d.set_value("side", "supplier");
+										if (hints.doc_date) d.set_value("doc_date", hints.doc_date.value);
+										if (hints.amount) d.set_value("amount", flt(hints.amount.value));
+									},
+								},
+						  ]
+						: []),
+					...(scale
+						? [
+								{
+									fieldname: "use_scale",
+									fieldtype: "Button",
+									label: __("Amount {0}", [scale.label]),
+									description: __(
+										"Our line with the same invoice number has this amount {0}: a zero written as a dot may have been counted wrong. Check the handwriting first.",
+										[scale.label]
+									),
+									hidden: 1,
+									click: () => {
+										d.set_value("side", "supplier");
+										d.set_value("amount", flt(scale.value, currency_precision(frm)));
 									},
 								},
 						  ]
@@ -845,7 +935,8 @@ function correct_dialog(frm, row) {
 		},
 	});
 	d.show();
-	if (compare_fields.length) show_buttons_with_crop(d, ["use_second", "use_zoomed"]);
+	if (compare_fields.length)
+		show_buttons_with_crop(d, ["use_second", "use_zoomed", "use_check", "use_scale"]);
 }
 
 function line_crop_url(frm, row) {
@@ -857,7 +948,7 @@ function line_crop_url(frm, row) {
 	);
 }
 
-function readings_compare_html(frm, row, second, zoomed) {
+function readings_compare_html(frm, row, second, zoomed, hints) {
 	const names = { invoice_no: __("Invoice No"), doc_date: __("Date"), amount: __("Amount") };
 	const first = { invoice_no: row.s_invoice_no, doc_date: row.s_date, amount: row.s_amount };
 	const shown = (f, v) =>
@@ -870,7 +961,7 @@ function readings_compare_html(frm, row, second, zoomed) {
 			: v;
 	const differs = (f, v) => v != null && v !== "" && String(v) !== String(first[f] == null ? "" : first[f]);
 	const fields = ["invoice_no", "doc_date", "amount"].filter(
-		(f) => (second && differs(f, second[f])) || (zoomed && f in zoomed)
+		(f) => (second && differs(f, second[f])) || (zoomed && f in zoomed) || (hints && f in hints)
 	);
 	const cell = (f, v) => {
 		const text = ltr(esc(shown(f, v)));
@@ -880,16 +971,23 @@ function readings_compare_html(frm, row, second, zoomed) {
 		.map(
 			(f) => `<tr><td>${names[f]}</td><td>${ltr(esc(shown(f, first[f])))}</td>${
 				second ? `<td>${cell(f, second[f])}</td>` : ""
-			}${zoomed ? `<td>${f in zoomed ? cell(f, zoomed[f]) : "—"}</td>` : ""}</tr>`
+			}${zoomed ? `<td>${f in zoomed ? cell(f, zoomed[f]) : "—"}</td>` : ""}${
+				hints ? `<td>${f in hints ? cell(f, hints[f].value) : "—"}</td>` : ""
+			}</tr>`
 		)
 		.join("");
+	const reasons = hints
+		? Object.keys(hints)
+				.map((f) => `<li dir="auto">${names[f]}: ${esc(hints[f].why || "")}</li>`)
+				.join("")
+		: "";
 	const crop = frm.doc.supplier_statement
 		? `<img class="kashef-zoom-crop" src="${line_crop_url(frm, row)}"
 			style="max-width:100%;border:1px solid var(--border-color)">`
 		: "";
 	return `<div class="kashef-zoom-compare mb-3">
 		<div class="alert alert-warning small mb-2">${__(
-			"The readings of this line differ. Only the first reading is kept until you correct it. The second reading and the zoomed suggestion are suggestions, not confirmed values: either can be wrong. Compare them with the handwriting below before you take any."
+			"The readings of this line differ. Only the first reading is kept until you correct it. The second reading, the zoomed suggestion and the check suggestion are suggestions, not confirmed values: any can be wrong. Compare them with the handwriting below before you take any."
 		)}</div>
 		${crop}
 		<div class="kashef-zoom-nocrop text-muted small mb-2" style="display:none">${__(
@@ -898,9 +996,12 @@ function readings_compare_html(frm, row, second, zoomed) {
 		<table class="table table-sm table-bordered small mt-2 mb-0">
 			<thead><tr><th></th><th>${__("Read first (kept)")}</th>${
 				second ? `<th>${__("Second reading")}</th>` : ""
-			}${zoomed ? `<th>${__("Zoomed suggestion")}</th>` : ""}</tr></thead>
+			}${zoomed ? `<th>${__("Zoomed suggestion")}</th>` : ""}${
+				hints ? `<th>${__("Check suggestion")}</th>` : ""
+			}</tr></thead>
 			<tbody>${rows}</tbody>
 		</table>
+		${reasons ? `<ul class="small text-muted mt-1 mb-0">${reasons}</ul>` : ""}
 	</div>`;
 }
 
