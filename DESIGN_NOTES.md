@@ -591,6 +591,31 @@ the second reader runs after the first.
 - One shifted reading per sample: its own variation is not measured. On the
   PDF it misread one date, which only added a needless doubt.
 
+**Shifted second reading, three readings per sample, and the zoomed check
+under the new rule** (2026-12-05, $1.12). Setting `second_strip_offset`
+(Off / Half strip, default Off); with a second reader the zoomed check clears
+"uncertain" only, never a flag, and always looks at the cells the readers
+disagree on (`verify.decide`, `verify.disagree_cells`).
+
+- Shifted readings alone: photo 0, 0, 1 silent; PDF 1, 0, 0. Each paired with
+  every stored Opus reading (photo 4 x 3, PDF 5 x 3): silent 0 in 25 of 27
+  pairs. The two others: shifted #3 read an amount 247 as 347, as two of the
+  first readings did. Needless doubts added: photo +1 to +4, PDF 0 to +1.
+- First + shifted + zoomed check "Flagged only" (real calls, three pairs):
+  6-11 cells, 6-10 crops, silent unchanged (it only looks at flagged cells, and
+  those are already flagged), needless doubts -1 to 0. But on the photo the
+  check read 6 of 14 correct amounts with an extra digit (295 -> 2952, 241 ->
+  2413), the same rows where the shifted reading had added one: the reviewer
+  would see two readings agreeing on a wrong value. Cost $0.07-0.12 per photo
+  page, $0.04 per PDF page; 10-35 s.
+- First + shifted + "Flagged + risky": silent 0 in all 27 pairs, needless
+  doubts -0 to -3. Computed from the answers the earlier checks gave, no new
+  call. The "Flagged only" calls show that answers change with the batch they
+  are asked in, so treat this as an estimate. Cost as layer 3 alone: $0.29
+  per photo page, $0.18 per PDF page.
+- Answers rebuilt from another batch are not valid for a narrower check: the
+  rebuilt "Flagged only" agreed on the cells the real calls misread.
+
 **Recommendation.** On demo-reconcile (decided 2026-12-05): verify_mode
 "Flagged + risky", verify model Opus 5.5 (Claude Reader), image fit Fixed,
 glyphs off. Measured since: an Opus second reader on shifted strips catches

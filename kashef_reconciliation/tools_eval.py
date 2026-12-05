@@ -633,7 +633,16 @@ def _wrong_keys(res, kind):
 	}
 
 
-def check_stored(sample, readings, mode="Flagged + risky", verify_spec=None, subsets=("Flagged only",), dry_run=False):
+def check_stored(
+	sample,
+	readings,
+	mode="Flagged + risky",
+	verify_spec=None,
+	subsets=("Flagged only",),
+	dry_run=False,
+	second_outputs=None,
+	answers=None,
+):
 	"""The zoomed check (layer 3) over readings already made: no new reading.
 
 	readings: [{"label", "outputs": the primary's stored page outputs, "seconds",
@@ -648,7 +657,12 @@ def check_stored(sample, readings, mode="Flagged + risky", verify_spec=None, sub
 	Per reading and mode: the score before and after, the check's cell counts
 	(verify_stats), caught (silent wrong cells now flagged), made_silent
 	(flagged wrong cells whose doubt the check cleared: must stay empty) and the
-	added time and cost."""
+	added time and cost.
+
+	second_outputs: a second reading's stored page outputs. Its disagreements
+	are checked in every mode (verify.disagree_cells) and count as flags in the
+	score, as in the pipeline. answers: answers already given for these cells
+	(no call); cells without one count as unread."""
 	import copy
 
 	from kashef_reconciliation.services import extract, settings, verify
@@ -665,8 +679,10 @@ def check_stored(sample, readings, mode="Flagged + risky", verify_spec=None, sub
 		written = [normalize.parse_amount(w) for w in written]
 		stated = statement_date_of(info)
 		extra = plausibility.check(lines, stated)
-		before = score(lines, gt, None, date.today(), written, stated)
-		picked = verify.select(lines, mode, extra)
+		second_lines = lines_of_outputs(second_outputs)[0] if second_outputs else None
+		disagree = verify.disagree_cells(lines, second_lines)
+		before = score(lines, gt, second_lines, date.today(), written, stated)
+		picked = verify.select(lines, mode, extra, disagree)
 		truth_of = _truth_index(lines, gt)
 
 		def cells(pk, lines=lines, truth_of=truth_of):
@@ -680,21 +696,23 @@ def check_stored(sample, readings, mode="Flagged + risky", verify_spec=None, sub
 					"label": reading["label"],
 					"silent": sorted(_wrong_keys(before, "SILENT")),
 					"flagged_wrong": sorted(_wrong_keys(before, "wrong")),
-					"picked": {m: cells(verify.select(lines, m, extra)) for m in (mode, *subsets)},
+					"picked": {m: cells(verify.select(lines, m, extra, disagree)) for m in (mode, *subsets)},
 				}
 			)
 			continue
-		with _Meter() as meter:
-			got = verify.run(images, lines, picked, vreader, extract.SHAPE_RULES) if picked else {
-				"answers": [], "calls": [], "seconds": 0.0, "errors": []
-			}
-		calls = got["calls"] or meter.calls
+		if answers is not None:
+			got = {"answers": answers(lines) if callable(answers) else answers, "calls": [], "seconds": 0.0, "errors": []}
+		elif picked:
+			got = verify.run(images, lines, picked, vreader, extract.SHAPE_RULES)
+		else:
+			got = {"answers": [], "calls": [], "seconds": 0.0, "errors": []}
+		calls = got["calls"]
 		for m in (mode, *subsets):
-			pk = picked if m == mode else [c for c in verify.select(lines, m, extra) if c in picked]
+			pk = picked if m == mode else [c for c in verify.select(lines, m, extra, disagree) if c in picked]
 			after_lines = copy.deepcopy(lines)
 			stats = verify_stats(after_lines, pk, got["answers"], gt)
-			verify.decide(after_lines, pk, got["answers"])
-			after = score(after_lines, gt, None, date.today(), written, stated)
+			verify.decide(after_lines, pk, got["answers"], disagree)
+			after = score(after_lines, gt, second_lines, date.today(), written, stated)
 			rows.append(
 				{
 					"label": reading["label"],
@@ -714,6 +732,8 @@ def check_stored(sample, readings, mode="Flagged + risky", verify_spec=None, sub
 					"calls_check": len(got["calls"]),
 					"cost_check": _cost(calls) if m == mode else 0.0,
 					"errors": got["errors"],
+					"crops": len({i for i, _f in pk}),
+					"answers": got["answers"] if m == mode else None,
 					"details_after": after["details"],
 				}
 			)
