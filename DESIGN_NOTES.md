@@ -480,6 +480,85 @@ among the lines read from its page, inside the table.
 - A third reader on disputed lines only was not built. Tie-break measured no
   better (Reader choice), and consensus is off with Opus alone.
 
+## Reading quality: handwritten Arabic-Indic digits (2026-12-05)
+
+Three layers, all off by default (Kashef Reconciliation Settings, section
+Reading quality). Measured with `tools_eval` on handwritten_pdf_3p (39 lines,
+3 pages, 200 dpi) and handwritten_photo_1p (22 lines, phone photo 1200x1600);
+the stored readings are re-checked with `tools_eval.check_stored` (no new
+reading) and stopped runs resume with `tools_eval_resume`. Costs are exact
+(SDK usage, input/output at list price); `tools_eval`'s own estimate counts
+Opus 5.5's thinking as input and is about 25% low.
+
+**What the providers receive** (`services/vision.py`). Anthropic, Opus 4.7+ and
+Sonnet 5+: up to 2576 px long edge and 4784 visual tokens (claude-api skill,
+shared/model-migration.md). OpenAI detail high: fit 2048, short side 768
+(community posts, unconfirmed). Neither sample is downscaled by Anthropic;
+digits are ~16 px (photo) and ~32 px (PDF), under one 28 px patch.
+
+**Opus split alone is not stable.** Photo, three readings: 2, 1 and 3 silent
+errors (a date 15 read 10 in all three; then 2 read 3 in an amount, 9 read 4 in
+a day, an amount with a tenfold zero, each in one reading). PDF, five readings:
+0, 0, 1, 0, 0 (a 4 read 8 once). Which cell goes wrong changes between
+readings of the same image, so no rule on the first reading's values can find
+them; a second, independent look can.
+
+**Layer 1, adaptive fit (upscale + parts).** Photo, 2 readings: 2 and 2 silent
+(a new amount error, 4 read 9), against 1-3 for the fixed split; $0.127 a
+reading against $0.095. No gain on the photo; the PDF was not measured (it is
+not downscaled either). Stays Fixed.
+
+**Layer 2, glyphs before values.** gpt-4.1-mini: the year misread went away
+but silent errors went up (photo 3-4, PDF 3-10, against 0-1 and 9-17 without):
+it adds zeros (50 -> 5, 297.5 -> 2975). Off for mini. Opus/Sonnet: not
+measured yet (budget).
+
+**Layer 3, zoomed check** (`services/verify.py`). Every stored Opus reading,
+checked again with enlarged line crops; the check never sees the value read.
+
+| reading | checker | cells | silent before -> after | needless flags (lines) | made silent | check time | check cost |
+|---|---|---|---|---|---|---|---|
+| photo #1 | Opus | 59 | 2 -> 1 | 3 -> 3 | 0 | 33 s | $0.31 |
+| photo site | Opus | 59 | 3 -> 0 | 4 -> 3 | 0 | 31 s | $0.28 |
+| PDF #1 | Opus | 116 | 1 -> 0 | 7 -> 6 | 0 | 23 s | $0.54 |
+| PDF earlier #1 | Opus | 116 | 0 -> 0 | 6 -> 6 | 0 | 24 s | $0.53 |
+| PDF earlier #2 | Opus | 116 | 0 -> 0 | 9 -> 6 | 0 | 21 s | $0.53 |
+| PDF site | Opus | 116 | 0 -> 0 | 6 -> 6 | 0 | 23 s | $0.52 |
+| photo #1 | Sonnet | 59 | 2 -> 0 | 3 -> 4 | 0 | 93 s | $0.24 |
+| photo site | Sonnet | 59 | 3 -> 1 | 4 -> 3 | 0 | 104 s | $0.22 |
+| PDF #1 | Sonnet | 116 | 1 -> 0 | 7 -> 10 | 0 | 39 s | $0.31 |
+
+- Opus as checker: 5 of the 6 silent errors became visible doubts, 4 of them
+  with the right value offered ("zoomed reading"); one (a date 15 read 10) was
+  read the same way by the check. On correct cells it disagreed once (an
+  invoice number, on a line already wrong). Cleared doubts never hid an error:
+  "made silent" is 0 everywhere, and needless flags went down (28 -> 24 lines
+  over the four PDF readings), because an agreeing check clears "uncertain".
+- Sonnet as checker: cheaper, 3x slower on the photo, and it disagreed with 8
+  correct cells (dates 30 -> 31, invoice numbers off by one row): more needless
+  doubts. It agreed with one wrong amount that Opus caught.
+- "Flagged only" caught none of them: a silent error has, by definition, no
+  flag to select it. It only clears needless doubts.
+- "Flagged + risky" picks almost every cell (59/66, 116/117): the risky rule
+  (amount ending in 0, with decimals or starting with 2/3/4; a day or month with
+  0/2/3/4/5/9; invoice digits in the confusable groups) covers most handwritten
+  values. In practice it is a zoomed second reading of every line, priced so:
+  about 3x the reading on the photo (one dense page) and about 2x on the PDF
+  (its reading estimated at ~$0.26 from the tools_eval figure).
+- First run lost a whole request: 20 crops x 3 questions, and Opus's thinking
+  hit max_tokens 4000. Now 10 crops a request and 16000 tokens; a lost request
+  changes nothing (its cells count as unread).
+
+**Recommendation** (not applied; settings unchanged): verify_mode "Flagged +
+risky", verify model Opus 5.5 (same Claude Reader row); image fit Fixed; glyphs
+off for gpt-4.1-mini, not decided for Opus/Sonnet. Added per page: ~$0.18-0.30
+and ~25-35 s (requests in parallel, inside the same background job).
+
+**Known limits.** Two samples only, one photo. A cell both readings get wrong
+the same way stays silent (1 of 6 here). Verification costs more than the
+reading. Glyphs on Opus/Sonnet, layer 1 on the PDF and Sonnet as the reader
+are not measured yet.
+
 ## Review usability (from the first real review on the POC site, 2026-11-05)
 
 A person reviewed a reconciliation in Desk and reported seven problems. What

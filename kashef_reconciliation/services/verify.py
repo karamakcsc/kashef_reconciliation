@@ -36,13 +36,25 @@ FLAG_FIELDS = {
 	"value_outside_column": FIELDS,
 	"readers_disagree": FIELDS,
 }
-# Digits that are easy to mistake for each other in handwriting.
-CONFUSABLE_GROUPS = ("05", "234", "16", "78")
-RISKY_DATE_DIGITS = set("05234")
+# Arabic-Indic digits that are easy to mistake for each other in handwriting:
+# a dot zero and a round five (٠ ٥), the tooth count of two/three/four (٢ ٣ ٤),
+# a closed four and a nine (٤ ٩), one and six (١ ٦), seven and eight (٧ ٨).
+CONFUSABLE_GROUPS = ("05", "234", "49", "16", "78")
+# Invoice numbers are also guarded by the sequence checks; the four-nine pair is
+# left out for them, else every number would count as risky.
+INVOICE_GROUPS = tuple(g for g in CONFUSABLE_GROUPS if g != "49")
+# A day or month with one of these is often misread as another valid date.
+RISKY_DATE_DIGITS = set("023459")
+# An amount whose first digit is one of these: misread, it is off by a third or more.
+RISKY_LEADING_DIGITS = set("234")
 MODES = ("Off", "Flagged only", "Flagged + risky")
 # Doubts about the reading of a cell that an agreeing check clears.
 READING_DOUBTS = ("uncertain", "glyph_value_mismatch")
-MAX_CROPS_PER_CALL = 20  # above 20 images Anthropic limits each to 2000x2000
+# Crops per request. Above 20 images Anthropic limits each to 2000x2000; and a
+# model that thinks before answering ran out of MAX_TOKENS on 20 crops with
+# three questions each (2026-12-05), which loses the whole request.
+MAX_CROPS_PER_CALL = 10
+MAX_TOKENS = 16000
 CROP_UPSCALE = 2.0
 CROP_MAX_WIDTH = 2000
 
@@ -53,8 +65,9 @@ def _digits(text):
 
 def risky(field, line):
 	"""True if the value is of a kind that is often misread even without a doubt:
-	an amount ending in zero (dots) or with decimals; a day or month with a
-	0/5/2/3/4; an invoice number with digits from the confusable groups."""
+	an amount ending in zero (dots), with decimals or starting with 2/3/4; a day
+	or month with a 0/2/3/4/5/9; an invoice number with digits from the
+	confusable groups. A rule of digit shapes, not of any statement's values."""
 	value = line.get(field)
 	if value in (None, ""):
 		return False
@@ -62,12 +75,18 @@ def risky(field, line):
 		raw = normalize.to_ascii(line.get("amount_raw") or "")
 		text = f"{value}"
 		whole, _, frac = text.partition(".")
-		return whole.endswith("0") or bool(frac.strip("0")) or "," in raw
+		digits = whole.lstrip("-")
+		return (
+			whole.endswith("0")
+			or bool(frac.strip("0"))
+			or "," in raw
+			or (digits[:1] in RISKY_LEADING_DIGITS and len(digits) > 1)
+		)
 	if field == "doc_date":
 		d = value
 		return bool(set(f"{d.day}{d.month}") & RISKY_DATE_DIGITS) if hasattr(d, "day") else False
 	if field == "invoice_no":
-		return any(ch in g for ch in _digits(value) for g in CONFUSABLE_GROUPS)
+		return any(ch in g for ch in _digits(value) for g in INVOICE_GROUPS)
 	return False
 
 
@@ -252,7 +271,7 @@ def run(images, lines, picked, reader, rules):
 		page_no, prompt, jpegs = job
 		try:
 			reply = llm.send(
-				[{"role": "user", "content": prompt, "images": jpegs}], response_schema=SCHEMA, max_tokens=4000
+				[{"role": "user", "content": prompt, "images": jpegs}], response_schema=SCHEMA, max_tokens=MAX_TOKENS
 			)
 			got = (reply.get("parsed") or {}).get("answers") or []
 			return got, reply.get("tokens_used"), len(json.dumps(got, ensure_ascii=False)), None

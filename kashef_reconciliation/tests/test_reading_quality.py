@@ -136,7 +136,12 @@ class TestSelect(unittest.TestCase):
 		self.assertTrue(verify.risky("amount", L("19", "2026-01-19", "12.5")))
 		self.assertFalse(verify.risky("amount", L("19", "2026-01-19", "197")))
 		self.assertTrue(verify.risky("doc_date", L("19", "2026-01-15", "197")))
-		self.assertFalse(verify.risky("doc_date", L("19", "2026-11-19", "197")))
+		self.assertFalse(verify.risky("doc_date", L("19", "2026-11-17", "197")))
+		self.assertTrue(verify.risky("doc_date", L("19", "2026-11-19", "197")))  # 9 / 4
+		self.assertTrue(verify.risky("amount", L("19", "2026-01-19", "317")))  # leading 3
+		self.assertTrue(verify.risky("amount", L("19", "2026-01-19", "-217")))
+		self.assertFalse(verify.risky("amount", L("19", "2026-01-19", "3")))  # one digit: not off by a third
+		self.assertFalse(verify.risky("amount", L("19", "2026-01-19", "617")))
 		self.assertFalse(verify.risky("invoice_no", L("99", "2026-11-19", "197")))
 		self.assertTrue(verify.risky("invoice_no", L("96", "2026-11-19", "197")))
 
@@ -151,7 +156,7 @@ class TestSelect(unittest.TestCase):
 		self.assertEqual(picked, [(0, "doc_date"), (1, "amount"), (2, "amount")])
 
 	def test_flagged_and_risky_and_off(self):
-		lines = [L("99", "2026-11-19", "190")]
+		lines = [L("99", "2026-11-17", "190")]
 		self.assertEqual(verify.select(lines, "Flagged + risky"), [(0, "amount")])
 		self.assertEqual(verify.select(lines, "Off"), [])
 
@@ -187,9 +192,9 @@ class TestRun(unittest.TestCase):
 		reader = {"row": None, "model": "m", "timeout": 30}
 		with mock.patch("kashef_chat.llm.factory.get_provider", lambda row, model=None, timeout=None: fake):
 			got = verify.run(pages, lines, picked, reader, extract.SHAPE_RULES)
-		# Page 1: 25 crops in chunks of 20 -> 2 calls; page 2: 1 call.
-		self.assertEqual(len(fake.sent), 3)
-		self.assertEqual(sorted(len(m["images"]) for m in fake.sent), [2, 5, 20])
+		# Page 1: 25 crops in chunks of 10 -> 3 calls; page 2: 1 call.
+		self.assertEqual(len(fake.sent), 4)
+		self.assertEqual(sorted(len(m["images"]) for m in fake.sent), [2, 5, 10, 10])
 		self.assertEqual(got["errors"], [])
 		self.assertTrue(all("370" not in m["content"] for m in fake.sent))
 

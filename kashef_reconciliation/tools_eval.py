@@ -612,6 +612,100 @@ def run(sample, setups=None, save=True, repeats=1, primary_alone=False):
 # ---------------------------------------------------------------- output
 
 
+def _wrong_keys(res, kind):
+	"""{(invoice, field)} of wrong cells of a score, silent (kind "SILENT") or flagged ("wrong")."""
+	return {
+		(d["truth"][0], f) for d in res["details"] if d.get("kind") == kind and d.get("truth") for f in d.get("wrong") or []
+	}
+
+
+def check_stored(sample, readings, mode="Flagged + risky", verify_spec=None, subsets=("Flagged only",), dry_run=False):
+	"""The zoomed check (layer 3) over readings already made: no new reading.
+
+	readings: [{"label", "outputs": the primary's stored page outputs, "seconds",
+	"cost_usd"}] (a fresh run's raw["primary"], or a statement's reading_raw).
+	The check runs once per reading in mode; each of subsets (a narrower mode)
+	is scored from the same answers on its own cells, so "Flagged only" costs
+	nothing extra (its questions are asked among more of them: a small
+	difference from running it alone). verify_spec: the checking reader (default
+	the primary reader of the settings). dry_run: only which cells would be
+	checked, no call.
+
+	Per reading and mode: the score before and after, the check's cell counts
+	(verify_stats), caught (silent wrong cells now flagged), made_silent
+	(flagged wrong cells whose doubt the check cleared: must stay empty) and the
+	added time and cost."""
+	import copy
+
+	from kashef_reconciliation.services import extract, settings, verify
+
+	_folder, gt, statement = load_sample(sample)
+	content = open(statement, "rb").read()
+	ext = statement.rsplit(".", 1)[-1].lower()
+	images = extract.page_images(content, ext, "Fixed")[1]
+	base = settings.reader("primary")
+	vreader = _reader(verify_spec, base) or {**base, "fit": "Fixed", "glyphs": False}
+	rows = []
+	for reading in readings:
+		lines, info, written = lines_of_outputs(reading["outputs"])
+		written = [normalize.parse_amount(w) for w in written]
+		stated = statement_date_of(info)
+		extra = plausibility.check(lines, stated)
+		before = score(lines, gt, None, date.today(), written, stated)
+		picked = verify.select(lines, mode, extra)
+		truth_of = _truth_index(lines, gt)
+
+		def cells(pk, lines=lines, truth_of=truth_of):
+			return [
+				(str(truth_of[i]["invoice_no"]) if i in truth_of else f"?{lines[i].get('invoice_no')}", f) for i, f in pk
+			]
+
+		if dry_run:
+			rows.append(
+				{
+					"label": reading["label"],
+					"silent": sorted(_wrong_keys(before, "SILENT")),
+					"flagged_wrong": sorted(_wrong_keys(before, "wrong")),
+					"picked": {m: cells(verify.select(lines, m, extra)) for m in (mode, *subsets)},
+				}
+			)
+			continue
+		with _Meter() as meter:
+			got = verify.run(images, lines, picked, vreader, extract.SHAPE_RULES) if picked else {
+				"answers": [], "calls": [], "seconds": 0.0, "errors": []
+			}
+		calls = got["calls"] or meter.calls
+		for m in (mode, *subsets):
+			pk = picked if m == mode else [c for c in verify.select(lines, m, extra) if c in picked]
+			after_lines = copy.deepcopy(lines)
+			stats = verify_stats(after_lines, pk, got["answers"], gt)
+			verify.decide(after_lines, pk, got["answers"])
+			after = score(after_lines, gt, None, date.today(), written, stated)
+			rows.append(
+				{
+					"label": reading["label"],
+					"mode": m,
+					"model": vreader["model"],
+					"before": {k: before[k] for k in ("silent_errors", "flagged_correct", "wrong_lines", "fully_correct", "field_accuracy")},
+					"after": {k: after[k] for k in ("silent_errors", "flagged_correct", "wrong_lines", "fully_correct", "field_accuracy")},
+					"caught": sorted(_wrong_keys(before, "SILENT") - _wrong_keys(after, "SILENT")),
+					"made_silent": sorted(_wrong_keys(after, "SILENT") - _wrong_keys(before, "SILENT")),
+					"still_silent": sorted(_wrong_keys(after, "SILENT")),
+					"needless_flags_added": after["flagged_correct"] - before["flagged_correct"],
+					"verify": stats,
+					"checked_cells": len(pk),
+					"seconds_reading": reading.get("seconds"),
+					"cost_reading": reading.get("cost_usd"),
+					"seconds_check": got["seconds"],
+					"calls_check": len(got["calls"]),
+					"cost_check": _cost(calls) if m == mode else 0.0,
+					"errors": got["errors"],
+					"details_after": after["details"],
+				}
+			)
+	return rows
+
+
 def table(results):
 	head = (
 		"setup | silent (policy) | correct flagged (policy) | inv/date/amount acc | wrong (flagged) | "
