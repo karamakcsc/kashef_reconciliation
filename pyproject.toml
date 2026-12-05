@@ -9,9 +9,13 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=16.0.0" # Installed and managed by bench.
-    # No direct third-party imports outside the tests. File reading (PyMuPDF,
-    # openpyxl, Pillow, pandas) and the LLM SDKs are kashef_chat's dependencies;
-    # the tests use openpyxl (frappe) and arabic-reshaper (kashef_chat).
+    # File reading (PyMuPDF, openpyxl, Pillow, pandas) and the LLM SDKs are
+    # kashef_chat's dependencies; the tests use openpyxl (frappe) and
+    # arabic-reshaper (kashef_chat).
+    # The shape check (services/shape_check.py) measures handwriting with these;
+    # without them it skips itself and records why.
+    "numpy>=1.26",
+    "opencv-python-headless>=4.8",
 ]
 
 [build-system]
