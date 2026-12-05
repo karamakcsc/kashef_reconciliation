@@ -50,6 +50,10 @@ def reader(which="primary"):
 		"adaptive": bool(s.get("image_preprocessing")),
 		"fit": s.get("image_fit") or "Fixed",
 		"glyphs": bool(s.get(f"{which}_glyph_fields")),
+		# The second reader's cuts moved by half a part (extract.split_parts): rows
+		# near the first reader's cut are read in the middle of a part (measured
+		# 2026-12-05, DESIGN_NOTES "Reading quality").
+		"offset": 0.5 if which == "second" and s.get("second_strip_offset") == "Half strip" else 0.0,
 	}
 
 

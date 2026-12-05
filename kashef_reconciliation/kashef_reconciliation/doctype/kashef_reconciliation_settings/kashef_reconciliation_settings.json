@@ -13,6 +13,7 @@
   "second_reader_provider",
   "second_model_override",
   "second_image_mode",
+  "second_strip_offset",
   "strips_count",
   "reader_timeout_sec",
   "consensus_mode",
@@ -94,6 +95,15 @@
    "label": "Second Image Mode",
    "options": "whole\nsplit\nstrips",
    "default": "whole"
+  },
+  {
+   "fieldname": "second_strip_offset",
+   "fieldtype": "Select",
+   "label": "Second Strip Offset",
+   "options": "Off\nHalf strip",
+   "default": "Off",
+   "depends_on": "eval:doc.second_image_mode!='whole'",
+   "description": "Half strip: the second reader's split and strips are cut half a part lower than the first reader's (split: at 1/4 and 3/4 of the page), so a row the first reader saw at a cut is read in the middle of a part. Applies with Image Fit Fixed and no image preprocessing."
   },
   {
    "fieldname": "strips_count",

@@ -428,9 +428,17 @@ def _read_images(user, st):
 			)
 		else:
 			second_outputs = [
-				{"page": p["page"], "parts": len(p["parts"]), "output": p["output"]} for p in pages2
+				{
+					"page": p["page"],
+					"parts": len(p["parts"]),
+					"output": p["output"],
+					"fit": p.get("fit"),
+					"strip_offset": second_reader.get("offset") or 0.0,
+				}
+				for p in pages2
 			]
-			st.second_reader_model = f"{second_reader['model']} ({second_reader['mode']})"
+			shifted = ", strips shifted by half" if second_reader.get("offset") else ""
+			st.second_reader_model = f"{second_reader['model']} ({second_reader['mode']}{shifted})"
 		_publish(user, st, "second_done", 85)
 
 	if consensus == "Tie-break" and second_outputs:
@@ -566,22 +574,27 @@ def _lines_from_raw(user, st, images=None):
 		breaks = normalize.running_balance_breaks([lines[i] for i in idx])
 		if breaks is not None:
 			balance_breaks.update(idx[b] for b in breaks)
-	_verify(st, raw, lines, stated, balance_breaks, images)
+	_verify(st, raw, lines, stated, balance_breaks, images, second)
 	_store_lines(
 		st, lines, written_total=written, balance_breaks=balance_breaks, second=second, statement_date=stated
 	)
 	_set_status(st, "Ready")
 
 
-def _verify(st, raw, lines, stated, balance_breaks, images):
+def _verify(st, raw, lines, stated, balance_breaks, images, second=None):
 	"""The zoomed check of risky cells (services/verify.py), before the lines are
-	stored. It only clears reading doubts or adds verify_disagree; values read
-	are never replaced. Its answers are kept in reading_raw["verify"]; the
-	zoomed values for the reviewer in verify_json ({line_no: {field: value}})."""
+	stored. It only clears "uncertain" or adds verify_disagree; values read are
+	never replaced, and the readers disagreeing is never cleared (verify.decide).
+	Cells where the second reader (or the tie-break vote) disagrees are always
+	checked, and the zoomed value is kept for them even when it agrees with the
+	first reading: the reviewer sees three readings side by side. Answers are
+	kept in reading_raw["verify"]; the zoomed values for the reviewer in
+	verify_json ({line_no: {field: value}})."""
 	from kashef_reconciliation.services import verify
 
 	st.verify_json = None
 	stored = raw.get("verify") or {}
+	disagree = verify.disagree_cells(lines, second["lines"] if second else None, (second or {}).get("votes"))
 	if images is not None:
 		mode = settings.verify_mode()
 		if mode == "Off":
@@ -589,7 +602,7 @@ def _verify(st, raw, lines, stated, balance_breaks, images):
 		extra = plausibility.check(lines, stated)
 		for i in balance_breaks:
 			extra.setdefault(i, []).append("balance_break")
-		picked = verify.select(lines, mode, extra)
+		picked = verify.select(lines, mode, extra, disagree)
 		if not picked:
 			return
 		reader = settings.verify_reader()
@@ -614,7 +627,7 @@ def _verify(st, raw, lines, stated, balance_breaks, images):
 	elif not stored or stored.get("line_count") != len(lines):
 		# Re-normalized into different lines: the answers no longer fit them.
 		return
-	result = verify.decide(lines, [tuple(p) for p in stored["picked"]], stored["answers"])
+	result = verify.decide(lines, [tuple(p) for p in stored["picked"]], stored["answers"], disagree)
 	st.verify_json = json.dumps(
 		{
 			"model": stored["model"],

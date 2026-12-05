@@ -200,13 +200,49 @@ class TestRun(unittest.TestCase):
 
 
 class TestDecide(unittest.TestCase):
-	def test_agreement_clears_reading_doubts_only(self):
+	def test_agreement_clears_uncertain_only(self):
 		lines = [L("47", "2026-03-15", "370", uncertain_fields=["amount"],
 			check_flags=["glyph_value_mismatch", "amount_outlier"], glyph_mismatch_fields=["amount"])]
 		out = verify.decide(lines, [(0, "amount")], [{"id": "L0", "field": "amount", "found": True, "glyphs": "٣ ٧ •", "value": "370"}])
 		self.assertEqual(out["agreed"], [(0, "amount")])
 		self.assertEqual(lines[0]["uncertain_fields"], [])
-		self.assertEqual(lines[0]["check_flags"], ["amount_outlier"])  # plausibility doubt stays
+		# No flag goes: the plausibility doubt and the glyph mismatch both stay.
+		self.assertEqual(lines[0]["check_flags"], ["glyph_value_mismatch", "amount_outlier"])
+
+	def test_readers_disagreeing_survives_an_agreeing_check(self):
+		# Three readers: the vote flag stays though the check agrees with the first.
+		lines = [L("40", "2025-12-10", "111", uncertain_fields=["doc_date"], check_flags=["readers_disagree"])]
+		disagree = verify.disagree_cells(lines, votes={0: {"doc_date": ["2025-12-10", "2025-12-15", "2025-12-10"]}})
+		self.assertEqual(disagree, {0: {"doc_date"}})
+		answer = [{"id": "L0", "field": "doc_date", "found": True, "glyphs": "١ ٠ / ١ ٢", "value": "10/12"}]
+		out = verify.decide(lines, [(0, "doc_date")], answer, disagree)
+		self.assertEqual(out["agreed"], [(0, "doc_date")])
+		self.assertIn("readers_disagree", lines[0]["check_flags"])
+		self.assertNotIn("verify_disagree", lines[0]["check_flags"])
+		# The zoomed value is kept as a third reading for the reviewer.
+		self.assertEqual(lines[0]["verify_values"], {"doc_date": "2025-12-10"})
+
+	def test_second_reading_disagreement_is_always_checked(self):
+		first = [L("40", "2025-12-10", "111"), L("41", "2025-12-11", "65")]
+		second = [L("40", "2025-12-15", "111"), L("41", "2025-12-11", "65")]
+		disagree = verify.disagree_cells(first, second)
+		self.assertEqual(disagree, {0: {"doc_date"}})
+		# Even in "Flagged only", with no flag on the line.
+		self.assertEqual(verify.select(first, "Flagged only", {}, disagree), [(0, "doc_date")])
+		self.assertEqual(verify.select(first, "Off", {}, disagree), [])
+
+	def test_no_flag_is_ever_removed(self):
+		flags = ["readers_disagree", "amount_outlier", "glyph_value_mismatch", "balance_break"]
+		lines = [L("47", "2026-03-15", "370", uncertain_fields=["amount", "doc_date"], check_flags=list(flags))]
+		picked = [(0, "amount"), (0, "doc_date"), (0, "invoice_no")]
+		answers = [
+			{"id": "L0", "field": "amount", "found": True, "glyphs": "", "value": "370"},
+			{"id": "L0", "field": "doc_date", "found": True, "glyphs": "", "value": "16/3/2026"},
+			{"id": "L0", "field": "invoice_no", "found": False, "glyphs": "", "value": ""},
+		]
+		verify.decide(lines, picked, answers, {0: {"amount"}})
+		self.assertTrue(set(flags) <= set(lines[0]["check_flags"]))
+		self.assertEqual(lines[0]["uncertain_fields"], ["doc_date"])  # only the agreed cell's
 
 	def test_disagreement_keeps_the_value_and_flags(self):
 		lines = [L("47", "2026-03-15", "3700")]

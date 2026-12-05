@@ -4,8 +4,13 @@ After the first reading, a fixed rule picks the cells to check (select). For
 each page with picked cells, the line crops are enlarged and sent in ONE
 request that asks, per cell, for its symbols and value. The value already read
 is never given, so the answer is independent. Then (decide):
-- the check agrees: the cell's reading doubt goes (uncertain, glyphs not
-  matching). Plausibility doubts stay: they are independent of the reading.
+- the check agrees: the cell's "uncertain" goes, nothing else. No flag is
+  ever removed: plausibility doubts (independent of the reading; one agreed
+  with 1400 for a written 140 that amount_outlier had flagged), the glyphs not
+  matching, and above all the readers disagreeing (readers_disagree, or the
+  second reading differing), which stays even when the check agrees with the
+  first reading: on 2026-12-05 the first reading and the check both read a
+  date 15 as 10, and only the second reading on shifted strips read it right.
 - the check disagrees: the value read stays, the line gets verify_disagree, and
   the zoomed value is kept for the reviewer (who can take it with Correct).
 - not found / unreadable: nothing changes.
@@ -48,8 +53,10 @@ RISKY_DATE_DIGITS = set("023459")
 # An amount whose first digit is one of these: misread, it is off by a third or more.
 RISKY_LEADING_DIGITS = set("234")
 MODES = ("Off", "Flagged only", "Flagged + risky")
-# Doubts about the reading of a cell that an agreeing check clears.
-READING_DOUBTS = ("uncertain", "glyph_value_mismatch")
+# The only doubt an agreeing check clears (see the module docstring).
+CLEARABLE = ("uncertain",)
+# Flags the check never removes (it removes none; this names the one that matters most).
+PROTECTED_FLAGS = ("readers_disagree",)
 # Crops per request. Above 20 images Anthropic limits each to 2000x2000; and a
 # model that thinks before answering ran out of MAX_TOKENS on 20 crops with
 # three questions each (2026-12-05), which loses the whole request.
@@ -102,16 +109,38 @@ def flagged_fields(line, flags=()):
 	return out
 
 
-def select(lines, mode, extra_flags=None):
-	"""[(line index, field)] to check, in line order. extra_flags: {index: [flag]}."""
+def disagree_cells(lines, second_lines=None, votes=None):
+	"""{line index: {fields}} where the readers disagree: the tie-break votes
+	when there are three readers, else the second reading aligned by row order
+	(normalize.second_read_values), as the reviewer is shown it. Pure."""
+	if votes:
+		return {int(i): set(v) for i, v in votes.items() if v}
+	if not second_lines:
+		return {}
+	out = {}
+	for i, values in normalize.second_read_values(lines, second_lines).items():
+		fields = {
+			f
+			for f in FIELDS
+			if values.get(f) is not None and lines[i].get(f) is not None and str(values[f]) != str(lines[i][f])
+		}
+		if fields:
+			out[i] = fields
+	return out
+
+
+def select(lines, mode, extra_flags=None, disagree=None):
+	"""[(line index, field)] to check, in line order. extra_flags: {index: [flag]};
+	disagree: disagree_cells(), cells the readers disagree on (always checked)."""
 	if mode not in MODES[1:]:
 		return []
 	extra_flags = extra_flags or {}
+	disagree = disagree or {}
 	out = []
 	for i, line in enumerate(lines):
 		if line.get("struck"):
 			continue
-		fields = flagged_fields(line, extra_flags.get(i, ()))
+		fields = flagged_fields(line, extra_flags.get(i, ())) | set(disagree.get(i, ()))
 		if mode == "Flagged + risky":
 			fields |= {f for f in FIELDS if risky(f, line)}
 		out += [(i, f) for f in FIELDS if f in fields and line.get(f) not in (None, "")]
@@ -209,31 +238,37 @@ def same(field, a, b):
 	return str(a) == str(b)
 
 
-def decide(lines, picked, answers):
+def decide(lines, picked, answers, disagree=None):
 	"""Apply the answers to the lines in place. Returns
-	{"agreed": [(i, f)], "disagreed": [(i, f, value)], "unread": [(i, f)]} and
-	sets line["verify_values"] = {field: value} on disagreements."""
+	{"agreed": [(i, f)], "disagreed": [(i, f, value)], "unread": [(i, f)]}.
+	Agreeing clears the cell's "uncertain" only; disagreeing adds
+	verify_disagree and keeps the zoomed value in line["verify_values"]. Where
+	the readers disagree (disagree_cells) the zoomed value is kept either way,
+	as a third reading for the reviewer. No flag is ever removed."""
 	by_key = {(a.get("id"), a.get("field")): a for a in answers or []}
+	disagree = disagree or {}
 	out = {"agreed": [], "disagreed": [], "unread": []}
 	for i, f in picked:
 		line = lines[i]
+		flags_before = list(line.get("check_flags") or [])
 		value = parsed_answer(by_key.get((f"L{i}", f)), f, line)
 		if value is None:
 			out["unread"].append((i, f))
 			continue
+		readers_split = f in disagree.get(i, ())
 		if same(f, value, line.get(f)):
 			out["agreed"].append((i, f))
 			line["uncertain_fields"] = [x for x in line.get("uncertain_fields") or [] if x != f]
-			left = [x for x in line.get("glyph_mismatch_fields") or [] if x != f]
-			line["glyph_mismatch_fields"] = left
-			if not left:
-				line["check_flags"] = [x for x in line.get("check_flags") or [] if x != "glyph_value_mismatch"]
 			line.setdefault("verified_fields", []).append(f)
+			if readers_split:
+				line.setdefault("verify_values", {})[f] = str(value)
 		else:
 			out["disagreed"].append((i, f, value))
 			line.setdefault("verify_values", {})[f] = str(value)
 			if "verify_disagree" not in (line.get("check_flags") or []):
 				line["check_flags"] = [*(line.get("check_flags") or []), "verify_disagree"]
+		# The rule above, enforced: whatever happens, no flag goes.
+		line["check_flags"] = list(dict.fromkeys([*flags_before, *(line.get("check_flags") or [])]))
 	return out
 
 
