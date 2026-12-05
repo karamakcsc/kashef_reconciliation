@@ -628,6 +628,116 @@ cell the zoomed check misreads the same way stays silent (1 of 6 here).
 Layer 3 costs more than the reading. Layer 1 on the PDF and Sonnet as the
 reader are not measured; glyphs on Opus once per sample.
 
+## Shape and closed checks: zeros and fives (2026-12-05)
+
+Two misreads keep coming back in handwritten Arabic-Indic digits. First, the
+trailing zeros of an amount: a zero is written as a dot, and a dot at the end
+of a number has nothing on its right to hold it, so 140 is read as 1400. Zeros
+between digits (104, 109) are read right. Second, a round five read as a zero:
+the photo's day 15 was read as 10 by about 8 readings, both readers and the
+zoomed check included. Two checks aim at these. Both settings default to Off.
+Neither changes a value: a doubt adds a flag and a suggestion that the reviewer
+sees with the crop.
+
+**Shape check** (`services/shape_check.py`, setting `shape_check`). This check
+is deterministic and calls no model; it needs numpy and opencv (pyproject),
+and without them it skips itself and records why. On the original page it
+does the following:
+- It thresholds adaptively; Otsu takes a photo's dark background for ink.
+- It fits the column rules with a Hough transform, so leaning and broken rules
+  are found.
+- It places each mark in a column by its centre, the columns matched to the
+  roles of `columns_raw`, right to left. The scan's edge is never a rule.
+- It groups the marks into written lines and checks them against the lines
+  read; any mismatch skips the column. The title row is above the first row
+  rule.
+- It removes rules from the ink only:
+  - solid rules: the thin runs across a fitted rule (a stroke that crosses the
+    rule stays whole);
+  - dotted rules: the marks no bigger than that line's own dots (2× their
+    median), so a zero on the line stays.
+- It classifies each mark relative to the cell's digit height and pen width:
+  - loop: has a hole;
+  - dot: small, compact, at least a pen dab of ink, not high;
+  - comma: reaches below the baseline;
+  - digit, or dust.
+- Amount: it counts the trailing dots of the number, without the word written
+  beside it. Different counts give `zero_count_mismatch`; a digit read where a
+  dot is written (180 read for ١٠٠) too.
+- Date: it matches the day (the month only when every symbol matches) and
+  finds a 0 read on a full-size mark, or a 5 read on a clear dot, giving
+  `loop_dot_mismatch`.
+- Anything ambiguous gets no verdict (low_confidence or skipped): a symbol
+  count that doesn't add up, dots of different sizes, an unclear mark after
+  the digits.
+
+It runs before the zoomed check, and the cells it doubts join it. On the
+original page it takes 0.5-0.7 s per page.
+
+S1 over every stored reading (no call; a sample has a 22-line photo and a
+3-page PDF of 39 lines):
+
+| sample | readings | silent errors (zero/five) caught | correct cells flagged | low confidence / skipped |
+|---|---|---|---|---|
+| photo | 9 (Opus split x5, shifted x3 + site KST-2026-00016 x2 counted apart) | the day 15 read 10 in all 6 readings that had it; 140 read 1400 in both that had it | 0 | 10-13 of 44 cells |
+| PDF | 8 | none to catch (the 400 read 480 sits on page 2, skipped: its amounts are written outside the table) | 0 | 16 + 4 of 78 cells |
+
+Thresholds are shares of the cell's digit height or pen width, set on what
+the cells showed, not on a given cell. Debug images of the flagged cells are
+in `local_samples/shape_check_debug/` (measurement only).
+
+**Closed check** (`services/closed_check.py`, settings `closed_check`,
+`closed_check_provider`, `closed_check_model_override`). It asks only the
+targets, and only those the shape check located:
+- amounts whose whole part ends in 0;
+- days and months holding a 0 or a 5;
+- cells the shape check doubts.
+
+That is 30% of the cells on the photo and 70% on the PDF, where almost every
+amount ends in 0; "risky" picks about 90%. The cell alone is cleaned of rules,
+dust and the word beside it, and enlarged 3×. Up to 10 crops go in one
+request with a required schema and closed questions: the dots after the last
+full-size digit and a decimal comma, or dot_zero / round_five / other per
+symbol of the day and month. The value read is never sent. A disagreeing
+answer gives `closed_check_disagree`; an agreeing one clears nothing.
+
+Measured with Opus 5.5, real calls, $0.745 in all:
+- Round 1 (the first prompt and crops): it agreed with both photo errors and
+  flagged 7 correct PDF amounts. Leftover specks in the crop were counted as
+  dots, and ticks were not counted as "dots".
+- Round 2 (number-only crops, zeros described as dots or short ticks):
+  - photo: 140 read 1400 fixed (in agreement with the shape check) on both
+    readings; the day 15 read 10 still agreed with; one correct day 15 flagged
+    as 10 on one of the two runs (113, a small round five);
+  - PDF: 0 flagged, 0 fixed.
+  - Cost per page: photo $0.053-0.068, PDF $0.080-0.087; 11-18 s per
+    statement.
+
+**Final table** (silent errors after the checks, per reading; correct cells
+flagged: the policy count, the shape check adds 0):
+
+| setup | photo silent | PDF silent | correct flagged (lines) | extra cost / page |
+|---|---|---|---|---|
+| a. Opus alone + S1 | 1, 0, 2, 0, 2 (was 2, 1, 3, 1, 3) | 0, 0, 1, 0, 0 (unchanged) | photo 3-5, PDF 6-9 | $0 |
+| b. a + S2 | as a | as a | as a, +1 on one photo run | +$0.05-0.09 |
+| c. two readers (shifted) + zoomed check + S1 | pairs: 0 in 13 of 15 (247 read 347 in the 2 others); site KST-2026-00016: 0 (was 1: the day 15, missed by both readers and the zoomed check) | 0 in all 15 pairs | photo 4-7, PDF 6-10 | $0 |
+| d. c + S2 | as c | as c | as c, +1 on one photo run | +$0.05-0.09 |
+
+c for the pairs is first + shifted without the zoomed check (only rebuilt
+answers exist for those, which are not valid); KST-2026-00016 is the real
+current setup with its own zoomed answers.
+
+**Conclusion.** Opus alone + S1 doesn't reach zero silent errors: what is left
+(247 read 347, a date of 68) is not a zero or five, so the second reader and
+the zoomed check can't be dropped on this evidence. S1 catches the systematic
+error that every other layer missed, at no cost and with no needless flag
+here. S2 adds nothing over S1, costs $0.05-0.09 per page and gave a needless
+flag.
+
+**Known limits.** One photo and one PDF, from two hands. 23-33% of the cells
+get no verdict. Thresholds were set while looking at these cells, so a new
+hand may need them measured again.
+
 ## Review usability (from the first real review on the POC site, 2026-11-05)
 
 A person reviewed a reconciliation in Desk and reported seven problems. What
