@@ -36,6 +36,7 @@
   "check_status",
   "check_detail",
   "error_message",
+  "warnings_told",
   "lines_section",
   "lines",
   "units_section",
@@ -251,6 +252,15 @@
    "read_only": 1
   },
   {
+   "fieldname": "warnings_told",
+   "fieldtype": "Small Text",
+   "label": "Warnings Told In Chat",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Statement warning codes already told in the chat (JSON list), so a later message doesn't repeat them."
+  },
+  {
    "fieldname": "lines_section",
    "fieldtype": "Section Break",
    "label": "Lines"
@@ -315,7 +325,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-05 18:00:00.000000",
+ "modified": "2026-12-05 03:30:00.000000",
  "modified_by": "Administrator",
  "module": "Kashef Reconciliation",
  "name": "Kashef Statement",

@@ -42,6 +42,18 @@ class _KashefReconTool(BaseTool):
 		return result
 
 
+def _company_note(out, passed, kept):
+	"""Tell the agent when the company it passed was dropped because the user
+	never named it (chat_link.company_from_user)."""
+	if passed and not kept and isinstance(out, dict) and out.get("needs_company"):
+		out["company_given"] = None
+		out["reply_instructions"] = (
+			f"The company you passed ({str(passed)[:80]}) was not named by the user in this chat; the System "
+			"Context company is a default, not the user's choice. " + out.get("reply_instructions", "")
+		)
+	return out
+
+
 class IngestFileTool(_KashefReconTool):
 	def __init__(self):
 		super().__init__()
@@ -73,7 +85,8 @@ class IngestFileTool(_KashefReconTool):
 				"supplier": {"type": "string", "description": "Supplier name or ID, if the user said it"},
 				"company": {
 					"type": "string",
-					"description": "Company. Required when the user can access several companies; never guessed.",
+					"description": "Only a company the USER named in this chat. Never the System Context company or a "
+					"default: leave it out and the tool asks when the user can access several companies.",
 				},
 			},
 			"required": ["file_url"],
@@ -81,15 +94,25 @@ class IngestFileTool(_KashefReconTool):
 
 	def execute(self, arguments):
 		session, turn = chat_link.current_turn()
-		return ingest.ingest_file(
-			frappe.session.user,
-			arguments["file_url"],
-			side=arguments.get("side") or "auto",
-			supplier=arguments.get("supplier"),
-			company=arguments.get("company"),
-			chat_session=session,
-			chat_turn_id=turn,
+		company = chat_link.company_from_user(frappe.session.user, arguments.get("company"))
+		out = _company_note(
+			ingest.ingest_file(
+				frappe.session.user,
+				arguments["file_url"],
+				side=arguments.get("side") or "auto",
+				supplier=arguments.get("supplier"),
+				company=company,
+				chat_session=session,
+				chat_turn_id=turn,
+			),
+			arguments.get("company"),
+			company,
 		)
+		if session and out.get("statement") and out.get("warnings"):
+			# The agent tells these now (reply_instructions); a later message
+			# from a background read doesn't repeat them.
+			chat_link.mark_told(out["statement"], out["warnings"])
+		return out
 
 
 class FindOpenTool(_KashefReconTool):
@@ -164,17 +187,22 @@ class StartTool(_KashefReconTool):
 
 	def execute(self, arguments):
 		session, turn = chat_link.current_turn()
-		return summary.start(
-			frappe.session.user,
-			supplier_statement=arguments.get("supplier_statement"),
-			our_statement=arguments.get("our_statement"),
-			reconciliation=arguments.get("reconciliation"),
-			supplier=arguments.get("supplier"),
-			company=arguments.get("company"),
-			period_from=arguments.get("period_from"),
-			period_to=arguments.get("period_to"),
-			chat_session=session,
-			chat_turn_id=turn,
+		company = chat_link.company_from_user(frappe.session.user, arguments.get("company"))
+		return _company_note(
+			summary.start(
+				frappe.session.user,
+				supplier_statement=arguments.get("supplier_statement"),
+				our_statement=arguments.get("our_statement"),
+				reconciliation=arguments.get("reconciliation"),
+				supplier=arguments.get("supplier"),
+				company=company,
+				period_from=arguments.get("period_from"),
+				period_to=arguments.get("period_to"),
+				chat_session=session,
+				chat_turn_id=turn,
+			),
+			arguments.get("company"),
+			company,
 		)
 
 

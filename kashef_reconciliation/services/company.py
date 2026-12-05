@@ -25,3 +25,35 @@ def mismatches(rec_company, statements):
 	"""[(statement, company)] for linked statements whose company differs from
 	the reconciliation's. statements: [(name, company)], empty names ignored."""
 	return [(name, company) for name, company in statements if name and company != rec_company]
+
+
+def _words(text):
+	import re
+	import unicodedata
+
+	return re.findall(r"\w+", unicodedata.normalize("NFKC", str(text or "")).lower())
+
+
+def named_in(text, companies):
+	"""Names of the companies the text names. companies: {name: [labels]}
+	(name, company_name, abbr). A label counts as whole words; a match inside a
+	longer company's match doesn't count, so "KCSC (Demo)" names KCSC (Demo)
+	only, not KCSC as well."""
+	words = _words(text)
+	spans = []  # (start, end, name)
+	for name, labels in companies.items():
+		for label in labels:
+			w = _words(label)
+			if not w:
+				continue
+			for i in range(len(words) - len(w) + 1):
+				if words[i : i + len(w)] == w:
+					spans.append((i, i + len(w), name))
+	named = set()
+	for s, e, name in spans:
+		inside_longer = any(
+			other != name and a <= s and e <= b and (b - a) > (e - s) for a, b, other in spans
+		)
+		if not inside_longer:
+			named.add(name)
+	return named

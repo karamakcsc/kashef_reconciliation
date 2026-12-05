@@ -80,8 +80,11 @@ def ingest_file(
 			# Uploading it again tries again: the format may have been approved
 			# since, or (a debit/credit ledger) is now recognised as unsupported.
 			start_reading(user, st, content, ext)
-		return describe(
-			st, reused=True, side_confidence=side_confidence if side else "unknown", side_reasons=side_reasons
+		return _only_company(
+			describe(
+				st, reused=True, side_confidence=side_confidence if side else "unknown", side_reasons=side_reasons
+			),
+			company,
 		)
 
 	st = frappe.new_doc(STATEMENT)
@@ -102,7 +105,19 @@ def ingest_file(
 	st.insert(ignore_permissions=True)
 	_attach_private_copy(st, file_doc, content, file_hash)
 	start_reading(user, st, content, ext)
-	return describe(st, side_confidence=side_confidence, side_reasons=side_reasons)
+	return _only_company(describe(st, side_confidence=side_confidence, side_reasons=side_reasons), company)
+
+
+def _only_company(out, given):
+	"""No company given and the user can access only one: it was taken, and the
+	reply says which (the company is never filled in silently)."""
+	if not given and out.get("company"):
+		out["company_chosen"] = "only_company"
+		out["reply_instructions"] = (
+			f"Say that the company is {out['company']} (the only company the user can access). "
+			+ (out.get("reply_instructions") or "")
+		)
+	return out
 
 
 def needs_company(candidates, given=None):

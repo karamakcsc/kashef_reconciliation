@@ -562,6 +562,19 @@ Desk.
     to reconcile".
 - **Inside a turn nothing is posted** (spreadsheets are read at once): the
   agent reports there itself.
+- **Statement warnings are told once (2026-12-05).**
+  - **The gap:** a photo that finishes reading after its reconciliation exists
+    never had a message of its own. On demo-reconcile, its
+    `lines_with_doubts` was never told.
+  - **The fix:** the reconciliation message now adds the statement warnings
+    of both statements, as ⚠️ lines naming the statement: side may be wrong,
+    written total mismatch, lines with doubts.
+  - **What it skips:**
+    - codes already told in the chat, recorded in the hidden field
+      `warnings_told`. It is filled from the ingest reply in a chat turn, from
+      the "read: N lines" message, and from this message;
+    - codes the reconciliation shows itself (our_books_all_cleared).
+  - **Tests:** `tests/test_company_choice.py`.
 
 Verified on the POC site (2026-11-08):
 1. A new chat with a fresh copy of the photo plus the SAP export.
@@ -700,6 +713,36 @@ On the POC site, sample 3 against SOA 3 through the chat gave:
   stored default before any hook runs; on the POC site that default was a stale
   demo company. Both controllers keep an empty company empty, and new Desk
   forms clear a default-only company.
+- **In the chat too (2026-12-05).**
+  - **What happened:** a chat test on demo-reconcile created its documents
+    under KCSC, although the user had named no company. The user can access
+    KCSC and KCSC (Demo), and their own default is KCSC (Demo).
+  - **Why:**
+    - `permissions.resolve_company` was not the cause. With no company it
+      returns None and the visible companies when there are several, and it
+      reads no User or Global Defaults.
+    - The cause is kashef_chat's system prompt. It puts the Global Defaults
+      company (KCSC) in a "System Context (fixed — never ask user for these)
+      … Use these automatically" block, and the model passed it as
+      `company`.
+  - **The fix:** `chat_link.company_from_user`, called by the ingest and start
+    tools.
+    - In a chat, a company argument counts only if the user wrote it in their
+      own messages of this conversation, read through kashef_chat's
+      whitelisted `get_session`.
+    - The user can write the name, the company_name or the abbreviation, as
+      whole words. A name inside a longer one doesn't count: "KCSC (Demo)"
+      names KCSC (Demo), not KCSC.
+    - If the user didn't name it, the company is dropped:
+      - with several companies, the tool returns `needs_company` with the list
+        and a note that the System Context company is not the user's choice;
+      - with one company, ingest takes it, returns
+        `company_chosen: only_company`, and the reply must name it.
+  - **Outside a chat** (Desk, MCP), the argument is kept as given, because the
+    conversation can't be read there.
+  - **What stays as is:** the System Context line itself is kashef_chat's
+    generic behaviour and is unchanged.
+  - **Tests:** `tests/test_company_choice.py`.
 
 ## Known limits
 

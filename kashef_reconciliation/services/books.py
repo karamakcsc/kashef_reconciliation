@@ -161,3 +161,11 @@ def statement_warnings(side, lines, check_status=None, side_reasons=()):
 	if doubts:
 		out.append({"code": "lines_with_doubts", "count": doubts, "lines": len(live)})
 	return out
+
+
+def untold(statement_warnings, told_codes=(), shown_codes=()):
+	"""The statement warnings a later chat message still has to tell: not told
+	before (told_codes) and not already shown by the reconciliation itself
+	(shown_codes, e.g. our_books_all_cleared is both)."""
+	skip = set(told_codes) | set(shown_codes)
+	return [w for w in statement_warnings or [] if w.get("code") not in skip]
