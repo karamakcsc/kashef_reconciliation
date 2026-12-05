@@ -1,0 +1,105 @@
+{
+ "note": "Our books for the handwritten_3p sample (SAP export lines): invoice no., date and amount only. For measurement and tests only.",
+ "lines": [
+  {
+   "invoice_no": "46",
+   "doc_date": "2025-10-14",
+   "amount": "450.000"
+  },
+  {
+   "invoice_no": "75",
+   "doc_date": "2026-03-10",
+   "amount": "100.000"
+  },
+  {
+   "invoice_no": "72",
+   "doc_date": "2026-03-08",
+   "amount": "480.000"
+  },
+  {
+   "invoice_no": "74",
+   "doc_date": "2026-03-10",
+   "amount": "300.000"
+  },
+  {
+   "invoice_no": "73",
+   "doc_date": "2026-03-10",
+   "amount": "700.000"
+  },
+  {
+   "invoice_no": "92",
+   "doc_date": "2026-03-17",
+   "amount": "350.000"
+  },
+  {
+   "invoice_no": "101",
+   "doc_date": "2026-03-31",
+   "amount": "350.000"
+  },
+  {
+   "invoice_no": "87",
+   "doc_date": "2026-03-17",
+   "amount": "50.000"
+  },
+  {
+   "invoice_no": "93",
+   "doc_date": "2026-03-17",
+   "amount": "100.000"
+  },
+  {
+   "invoice_no": "91",
+   "doc_date": "2026-03-17",
+   "amount": "100.000"
+  },
+  {
+   "invoice_no": "104",
+   "doc_date": "2026-04-21",
+   "amount": "150.000"
+  },
+  {
+   "invoice_no": "89",
+   "doc_date": "2026-03-17",
+   "amount": "150.000"
+  },
+  {
+   "invoice_no": "97",
+   "doc_date": "2026-03-30",
+   "amount": "250.000"
+  },
+  {
+   "invoice_no": "99",
+   "doc_date": "2026-03-30",
+   "amount": "300.000"
+  },
+  {
+   "invoice_no": "90",
+   "doc_date": "2026-03-17",
+   "amount": "300.000"
+  },
+  {
+   "invoice_no": "88",
+   "doc_date": "2026-03-17",
+   "amount": "350.000"
+  },
+  {
+   "invoice_no": "111",
+   "doc_date": "2026-04-26",
+   "amount": "200.000"
+  },
+  {
+   "invoice_no": "103",
+   "doc_date": "2026-04-20",
+   "amount": "250.000"
+  },
+  {
+   "invoice_no": "109",
+   "doc_date": "2026-04-26",
+   "amount": "300.000"
+  },
+  {
+   "invoice_no": "108",
+   "doc_date": "2026-04-26",
+   "amount": "400.000"
+  }
+ ]
+}

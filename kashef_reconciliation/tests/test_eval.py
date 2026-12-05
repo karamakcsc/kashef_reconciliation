@@ -413,3 +413,51 @@ class TestStatementWarnings(unittest.TestCase):
 		self.assertIn("دفاترنا", ar[0])
 		self.assertIn("6 of 39", en[1])
 		self.assertIn("6 من 39", ar[1])
+
+
+class TestZeroSilentSecondStatement(unittest.TestCase):
+	"""Phase 4 criterion on the second statement: no misread line of its
+	current reading (gpt-4.1-mini split, stored and fresh) is auto-accepted
+	against our books, with the pipeline's flags."""
+
+	def test_no_wrong_line_auto_accepted(self):
+		from decimal import Decimal
+
+		from kashef_reconciliation.services import match
+
+		gt = load("ground_truth.json")
+		truth = tools_eval.truth_lines(gt)
+		ours = [
+			{"ref": f"o{i}", "invoice_no": l["invoice_no"], "doc_date": date.fromisoformat(l["doc_date"]),
+			 "amount": Decimal(l["amount"])}
+			for i, l in enumerate(load("our_books.json")["lines"])
+		]
+		# The real books share almost no invoices with this statement (no_overlap),
+		# so nothing is auto-accepted there; books equal to the confirmed lines
+		# make every correct line an exact pair, and a misread one must still
+		# go to review.
+		as_books = [
+			{"ref": f"t{i}", "invoice_no": t["invoice_no"], "doc_date": t["doc_date"], "amount": t["amount"]}
+			for i, t in enumerate(truth)
+		]
+		accepted = 0
+		for name, books_lines in (
+			(n, b)
+			for n in ("stored_gpt-4.1-mini_split__gpt-4.1_whole.json", "fresh_gpt-4.1-mini_split__gpt-4.1_whole.json")
+			for b in (ours, as_books)
+		):
+			lines, info, _ = tools_eval.lines_of_outputs(load(name)["primary"])
+			flags = tools_eval.line_flags(lines, None, TODAY, statement_date=tools_eval.statement_date_of(info))
+			for i, line in enumerate(lines):
+				line["ref"] = f"s{i}"
+				line["check_flags"] = sorted(f for f in flags[i] if ":" not in f)
+			res = match.reconcile(lines, books_lines)
+			auto = [it for it in res["items"] if it["s"] and not it["needs_review"]]
+			accepted += len(auto)
+			for it in auto:
+				s = it["s"]
+				with self.subTest(reading=name, invoice=s["invoice_no"]):
+					t = next((t for t in truth if t["invoice_no"] == s["invoice_no"]), None)
+					self.assertIsNotNone(t, "an invented line was auto-accepted")
+					self.assertEqual((s["doc_date"], Decimal(str(s["amount"]))), (t["doc_date"], t["amount"]))
+		self.assertGreater(accepted, 10, "the test must exercise auto-accepted pairs")
